@@ -331,7 +331,7 @@
 
       .guide-grid {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 16px;
       }
 
@@ -431,6 +431,7 @@
       <nav>
         <a href="#download">Download</a>
         <a href="./install.html">Install</a>
+        <a href="./client.html">Client</a>
         <a href="./chat-example.html">Local Chat</a>
         <a href="./license.html">QGPL</a>
         <a href="#security">Security</a>
@@ -444,18 +445,20 @@
             <p class="eyebrow">Private chat for the post-quantum era</p>
             <h1>PQCove Chat</h1>
             <p class="lead">
-              A Python CLI peer-to-peer messenger where every node listens, connects, and
-              exchanges encrypted messages with a hybrid X25519 and ML-KEM session handshake.
+              A Python CLI peer-to-peer messenger with a fast irssi-style
+              client, themed terminal UI, and hybrid X25519 plus ML-KEM session
+              handshake.
             </p>
             <div class="actions">
-              <a class="button primary" href="./downloads/pqcove-chat-0.1.0.zip" download>
+              <a class="button primary" href="./downloads/pqcove-chat-0.2.0.zip" download>
                 Download ZIP
               </a>
               <a class="button secondary" href="./install.html">Installation</a>
+              <a class="button secondary" href="./client.html">Client Guide</a>
               <a class="button secondary" href="./chat-example.html">LAN Chat Example</a>
             </div>
             <div class="meta-row" aria-label="Release metadata">
-              <span><strong>Version</strong> 0.1.0</span>
+              <span><strong>Version</strong> 0.2.0</span>
               <span><strong>Protocol</strong> pqcove/1.0</span>
               <span><strong>License</strong> QGPL v3.0</span>
               <span><strong>Author</strong> dr. Šarūnas Grigaliūnas</span>
@@ -475,16 +478,16 @@
           </div>
           <div class="download-panel">
             <div class="download-card">
-              <h3>PQCove Chat 0.1.0</h3>
+              <h3>PQCove Chat 0.2.0</h3>
               <p>
                 Verify the archive before installing. The checksum below is SHA-256 for
-                <code>pqcove-chat-0.1.0.zip</code>.
+                <code>pqcove-chat-0.2.0.zip</code>.
               </p>
               <div class="actions">
-                <a class="button primary" href="./downloads/pqcove-chat-0.1.0.zip" download>
+                <a class="button primary" href="./downloads/pqcove-chat-0.2.0.zip" download>
                   Download ZIP
                 </a>
-                <a class="button secondary" href="./downloads/pqcove-chat-0.1.0.zip.sha256" download>
+                <a class="button secondary" href="./downloads/pqcove-chat-0.2.0.zip.sha256" download>
                   Download Hash
                 </a>
                 <a
@@ -497,7 +500,7 @@
             </div>
             <div class="checksum">
               <strong>SHA-256</strong>
-              <code class="hash">47bf3d6b5e2f08bd8583861f8c691bea6989391e4674fcec5e32643eb3d38103</code>
+              <code class="hash">8c00fd957b6629d09ef80be7c8eed5a2a78da3ecdfa39e038972fa91a7a9a24f</code>
             </div>
           </div>
         </div>
@@ -521,6 +524,16 @@
               </p>
               <div class="actions">
                 <a class="button secondary" href="./install.html">Open Install</a>
+              </div>
+            </article>
+            <article class="guide-card">
+              <h3>Client</h3>
+              <p>
+                Use the irssi-style terminal client with fast command
+                autocomplete, help chat, and theme controls.
+              </p>
+              <div class="actions">
+                <a class="button secondary" href="./client.html">Open Client</a>
               </div>
             </article>
             <article class="guide-card">

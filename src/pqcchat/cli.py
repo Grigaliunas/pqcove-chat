@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import cast
 
 import typer
-from rich.console import Console
 from rich.table import Table
 
 from pqcchat.config import default_data_dir, load_config, parse_host_port, write_default_config
@@ -26,12 +25,20 @@ from pqcchat.network.dialer import connect_once, connect_with_backoff
 from pqcchat.network.listener import InboundListener
 from pqcchat.network.peer_manager import PeerManager
 from pqcchat.shell.interactive import run_interactive_shell
-from pqcchat.shell.rendering import render_peers
+from pqcchat.shell.rendering import render_peers, themed_console
+from pqcchat.shell.theme import (
+    builtin_theme_names,
+    load_theme,
+    user_theme_dir,
+    write_theme_template,
+)
 from pqcchat.storage.database import Database
 from pqcchat.utils.encoding import b64encode
 
 app = typer.Typer(no_args_is_help=True)
-console = Console()
+theme_app = typer.Typer(no_args_is_help=True, help="Manage PQCove client themes.")
+app.add_typer(theme_app, name="theme")
+console = themed_console(load_theme())
 LOGGER = logging.getLogger(__name__)
 
 
@@ -202,17 +209,95 @@ def send_command(
     asyncio.run(_send_async(peer_id, message, data_dir.expanduser(), insecure_dev_mode, debug))
 
 
+@app.command("client")
+def client_command(
+    listen: str | None = typer.Option(None, "--listen"),
+    connect: list[str] | None = typer.Option(None, "--connect"),
+    data_dir: Path = typer.Option(default_data_dir(), "--data-dir"),
+    insecure_dev_mode: bool = typer.Option(False, "--insecure-dev-mode"),
+    theme: str | None = typer.Option(None, "--theme", help="Theme name: PQCove, dark, light."),
+    theme_file: Path | None = typer.Option(None, "--theme-file", help="Load a custom theme TOML."),
+    debug: bool = typer.Option(False, "--debug"),
+) -> None:
+    """Start the irssi-style interactive PQCove client."""
+    asyncio.run(
+        _node_async(
+            listen,
+            connect or [],
+            data_dir,
+            insecure_dev_mode,
+            debug,
+            no_shell=False,
+            theme_name=theme,
+            theme_file=theme_file,
+        )
+    )
+
+
 @app.command("node")
 def node_command(
     listen: str | None = typer.Option(None, "--listen"),
     connect: list[str] | None = typer.Option(None, "--connect"),
     data_dir: Path = typer.Option(default_data_dir(), "--data-dir"),
     insecure_dev_mode: bool = typer.Option(False, "--insecure-dev-mode"),
+    theme: str | None = typer.Option(None, "--theme", help="Theme name: PQCove, dark, light."),
+    theme_file: Path | None = typer.Option(None, "--theme-file", help="Load a custom theme TOML."),
     debug: bool = typer.Option(False, "--debug"),
     no_shell: bool = typer.Option(False, "--no-shell", help="Run node services without shell."),
 ) -> None:
     """Start a peer node with listener, optional outbound connections, and shell."""
-    asyncio.run(_node_async(listen, connect or [], data_dir, insecure_dev_mode, debug, no_shell))
+    asyncio.run(
+        _node_async(
+            listen,
+            connect or [],
+            data_dir,
+            insecure_dev_mode,
+            debug,
+            no_shell,
+            theme_name=theme,
+            theme_file=theme_file,
+        )
+    )
+
+
+@theme_app.command("list")
+def theme_list_command() -> None:
+    """List built-in themes."""
+    table = Table(title="PQCove client themes")
+    table.add_column("Theme")
+    table.add_column("Mode")
+    table.add_column("Default")
+    for theme_name in builtin_theme_names():
+        theme = load_theme(theme_name)
+        table.add_row(theme.name, theme.mode, "yes" if theme.name == "PQCove" else "")
+    console.print(table)
+
+
+@theme_app.command("show")
+def theme_show_command(
+    name: str = typer.Argument("PQCove"),
+    data_dir: Path = typer.Option(default_data_dir(), "--data-dir"),
+    theme_file: Path | None = typer.Option(None, "--theme-file"),
+) -> None:
+    """Print a theme as editable TOML."""
+    theme = load_theme(name, data_dir=data_dir.expanduser(), theme_file=theme_file)
+    console.print(theme.to_toml(), markup=False)
+
+
+@theme_app.command("create")
+def theme_create_command(
+    name: str,
+    out: Path | None = typer.Option(None, "--out"),
+    base: str = typer.Option("PQCove", "--base", help="Base theme to copy."),
+    data_dir: Path = typer.Option(default_data_dir(), "--data-dir"),
+) -> None:
+    """Create an editable custom theme TOML file."""
+    destination = (
+        out.expanduser() if out else user_theme_dir(data_dir) / f"{_theme_slug(name)}.toml"
+    )
+    created = write_theme_template(destination, name=name, base=base)
+    console.print(f"Created theme template: {created}")
+    console.print("Edit the colors, then use: pqcove client --theme-file PATH")
 
 
 async def _send_async(
@@ -246,6 +331,9 @@ async def _node_async(
     insecure_dev_mode: bool,
     debug: bool,
     no_shell: bool,
+    *,
+    theme_name: str | None = None,
+    theme_file: Path | None = None,
 ) -> None:
     configure_logging(debug=debug)
     config = load_config(data_dir)
@@ -266,6 +354,12 @@ async def _node_async(
     )
     if provider.insecure:
         console.print("[yellow]INSECURE DEV MODE: PQC operations use a classical shim.[/yellow]")
+    configured_theme_file = _configured_theme_file(config.data_dir, config.ui.theme_file)
+    shell_theme = load_theme(
+        theme_name or config.ui.theme,
+        data_dir=config.data_dir,
+        theme_file=theme_file or configured_theme_file,
+    )
     listen_address = (
         parse_host_port(listen)
         if listen
@@ -300,9 +394,22 @@ async def _node_async(
                 manager,
                 listen_address=bound,
                 connect_timeout=config.network.connect_timeout_seconds,
+                theme=shell_theme,
+                data_dir=config.data_dir,
             )
     finally:
         for task in outbound_tasks:
             task.cancel()
         await listener.close()
         await manager.shutdown()
+
+
+def _configured_theme_file(data_dir: Path, value: str | None) -> Path | None:
+    if not value:
+        return None
+    path = Path(value).expanduser()
+    return path if path.is_absolute() else data_dir / path
+
+
+def _theme_slug(name: str) -> str:
+    return "".join(ch.lower() if ch.isalnum() else "-" for ch in name).strip("-") or "theme"

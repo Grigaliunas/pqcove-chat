@@ -19,6 +19,7 @@
       <nav>
         <a href="./index.html">Home</a>
         <a href="./index.html#download">Download</a>
+        <a href="./client.html">Client</a>
         <a href="./chat-example.html">Local Chat</a>
         <a href="./license.html">QGPL</a>
       </nav>
@@ -34,10 +35,10 @@
             environment, and install the package on Windows, Linux, or macOS.
           </p>
           <div class="actions">
-            <a class="button primary" href="./downloads/pqcove-chat-0.1.0.zip" download>
+            <a class="button primary" href="./downloads/pqcove-chat-0.2.0.zip" download>
               Download ZIP
             </a>
-            <a class="button secondary" href="./downloads/pqcove-chat-0.1.0.zip.sha256" download>
+            <a class="button secondary" href="./downloads/pqcove-chat-0.2.0.zip.sha256" download>
               Download Hash
             </a>
           </div>
@@ -56,15 +57,15 @@
           <div class="grid">
             <div class="panel">
               <h3>Expected SHA-256</h3>
-              <pre><code>47bf3d6b5e2f08bd8583861f8c691bea6989391e4674fcec5e32643eb3d38103</code></pre>
+              <pre><code>8c00fd957b6629d09ef80be7c8eed5a2a78da3ecdfa39e038972fa91a7a9a24f</code></pre>
             </div>
             <div class="panel">
               <h3>Check locally</h3>
               <pre><code># Windows PowerShell
-Get-FileHash .\pqcove-chat-0.1.0.zip -Algorithm SHA256
+Get-FileHash .\pqcove-chat-0.2.0.zip -Algorithm SHA256
 
 # Linux or macOS
-shasum -a 256 pqcove-chat-0.1.0.zip</code></pre>
+shasum -a 256 pqcove-chat-0.2.0.zip</code></pre>
             </div>
           </div>
         </div>
@@ -83,8 +84,8 @@ shasum -a 256 pqcove-chat-0.1.0.zip</code></pre>
           <div class="triple-grid">
             <article class="step">
               <h3>Windows</h3>
-              <pre><code>Expand-Archive .\pqcove-chat-0.1.0.zip -DestinationPath .\pqcove-chat-0.1.0
-cd .\pqcove-chat-0.1.0\pqcove-chat-0.1.0
+              <pre><code>Expand-Archive .\pqcove-chat-0.2.0.zip -DestinationPath .\pqcove-chat-0.2.0
+cd .\pqcove-chat-0.2.0\pqcove-chat-0.2.0
 
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -95,8 +96,8 @@ pqcove --help</code></pre>
             </article>
             <article class="step">
               <h3>Linux</h3>
-              <pre><code>unzip pqcove-chat-0.1.0.zip
-cd pqcove-chat-0.1.0
+              <pre><code>unzip pqcove-chat-0.2.0.zip
+cd pqcove-chat-0.2.0
 
 python3.11 -m venv .venv
 source .venv/bin/activate
@@ -107,8 +108,8 @@ pqcove --help</code></pre>
             </article>
             <article class="step">
               <h3>macOS</h3>
-              <pre><code>unzip pqcove-chat-0.1.0.zip
-cd pqcove-chat-0.1.0
+              <pre><code>unzip pqcove-chat-0.2.0.zip
+cd pqcove-chat-0.2.0
 
 python3.11 -m venv .venv
 source .venv/bin/activate
@@ -137,7 +138,8 @@ pqcove --help</code></pre>
             </div>
           </div>
           <div class="actions">
-            <a class="button primary" href="./chat-example.html">Open Local Chat Example</a>
+            <a class="button primary" href="./client.html">Open Client Guide</a>
+            <a class="button secondary" href="./chat-example.html">Open Local Chat Example</a>
             <a class="button secondary" href="./license.html" rel="license">Read QGPL</a>
           </div>
         </div>

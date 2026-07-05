@@ -42,20 +42,32 @@ Without `--insecure-dev-mode`, initialization requires a working OQS backend.
 Private identity keys are encrypted with a passphrase using scrypt and
 AES-256-GCM.
 
-## Run two local nodes
+## Run the irssi-style client
+
+The friendly client keeps the existing peer-to-peer node behavior but adds a
+faster irssi-style terminal interface:
+
+- slash commands, such as `/connect`, `/peers`, `/use`, `/msg`, and `/pin`
+- TAB completion for commands and peer IDs
+- a bottom status bar with active peer, listener, connection count, and crypto mode
+- built-in `PQCove`, `Dark`, and `Light` themes
+- custom theme files in TOML
 
 Terminal 1:
 
 ```bash
-pqcove node --listen 127.0.0.1:7443 --data-dir ./alice --insecure-dev-mode
+pqcove client --listen 127.0.0.1:7443 --data-dir ./alice --insecure-dev-mode
 ```
 
 Terminal 2:
 
 ```bash
 pqcove init --name Bob --data-dir ./bob --insecure-dev-mode
-pqcove node --listen 127.0.0.1:7444 --connect 127.0.0.1:7443 --data-dir ./bob --insecure-dev-mode
+pqcove client --listen 127.0.0.1:7444 --connect 127.0.0.1:7443 --data-dir ./bob --insecure-dev-mode
 ```
+
+The older `pqcove node` command is still available for compatibility and uses
+the same interactive client unless `--no-shell` is passed.
 
 ## Connect remote peer
 
@@ -68,8 +80,11 @@ Inside a running node:
 Or start with one or more outbound peers:
 
 ```bash
-pqcove node --listen 0.0.0.0:7443 --connect 192.168.1.20:7443 --connect 192.168.1.30:7443
+pqcove client --listen 0.0.0.0:7443 --connect 192.168.1.20:7443 --connect 192.168.1.30:7443
 ```
+
+Inside the client, `/help` opens a chat-style two-IP walkthrough using Alice at
+`192.168.1.20` and Bob at `192.168.1.30`.
 
 ## Pairing PIN
 
@@ -118,6 +133,34 @@ You can also send directly when the peer has a stored address:
 
 ```bash
 pqcove send <peer-id> "Hello" --data-dir ./bob --insecure-dev-mode
+```
+
+## Themes
+
+The default theme is `PQCove`, based on the omarchy.lt dark palette with cyan
+and green accents. Built-in themes:
+
+```bash
+pqcove theme list
+pqcove client --theme PQCove
+pqcove client --theme dark
+pqcove client --theme light
+```
+
+Create an editable custom theme:
+
+```bash
+pqcove theme create my-theme --out my-theme.toml
+pqcove client --theme-file my-theme.toml
+```
+
+You can also put custom themes under `<data-dir>/themes/<name>.toml` and set
+them in `pqcove.toml`:
+
+```toml
+[ui]
+theme = "my-theme"
+# theme_file = "themes/my-theme.toml"
 ```
 
 ## Known limitations

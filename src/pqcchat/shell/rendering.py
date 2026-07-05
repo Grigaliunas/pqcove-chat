@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from pqcchat.network.peer_manager import IncomingMessage, PeerManager
+from pqcchat.shell.theme import ChatTheme, load_theme
 from pqcchat.storage.models import MessageRecord, PeerRecord
 from pqcchat.utils.time import format_local_time
 
@@ -11,14 +13,33 @@ from pqcchat.utils.time import format_local_time
 def render_incoming(console: Console, message: IncomingMessage) -> None:
     verified = "verified" if message.verification_status == "verified" else "unverified"
     console.print(
-        f"[dim][{format_local_time()}][/dim] "
-        f"[bold]{message.display_name}[/bold] "
-        f"[dim][{verified}, PQC][/dim]: {message.body}"
+        f"[pqc_time][{format_local_time()}][/pqc_time] "
+        f"[pqc_nick]{escape(message.display_name)}[/pqc_nick] "
+        f"[pqc_meta][{verified}, PQC][/pqc_meta] [pqc_text]{escape(message.body)}[/pqc_text]"
     )
 
 
+def render_system(console: Console, message: str) -> None:
+    console.print(
+        f"[pqc_time][{format_local_time()}][/pqc_time] "
+        f"[pqc_system]*[/pqc_system] [pqc_text]{message}[/pqc_text]"
+    )
+
+
+def render_notice(console: Console, message: str) -> None:
+    console.print(f"[pqc_system]{message}[/pqc_system]")
+
+
+def render_error(console: Console, message: str) -> None:
+    console.print(f"[pqc_error]{message}[/pqc_error]")
+
+
+def themed_console(theme: ChatTheme | None = None) -> Console:
+    return Console(theme=(theme or load_theme()).rich_theme())
+
+
 def render_peers(console: Console, peers: list[PeerRecord]) -> None:
-    table = Table(title="Known peers")
+    table = Table(title="Known peers", border_style="pqc_border", header_style="pqc_system")
     table.add_column("Peer ID")
     table.add_column("Name")
     table.add_column("Verified")
@@ -39,7 +60,7 @@ def render_peers(console: Console, peers: list[PeerRecord]) -> None:
 
 
 def render_status(console: Console, manager: PeerManager, listen: tuple[str, int] | None) -> None:
-    table = Table(title="Node status")
+    table = Table(title="Node status", border_style="pqc_border", header_style="pqc_system")
     table.add_column("Field")
     table.add_column("Value")
     if listen is not None:
@@ -52,7 +73,9 @@ def render_status(console: Console, manager: PeerManager, listen: tuple[str, int
     connections = manager.connected_peers()
     if not connections:
         return
-    peer_table = Table(title="Active peer sessions")
+    peer_table = Table(
+        title="Active peer sessions", border_style="pqc_border", header_style="pqc_system"
+    )
     peer_table.add_column("Peer ID")
     peer_table.add_column("Name")
     peer_table.add_column("Pairing PIN")
@@ -68,7 +91,7 @@ def render_status(console: Console, manager: PeerManager, listen: tuple[str, int
 
 
 def render_history(console: Console, records: list[MessageRecord]) -> None:
-    table = Table(title="Message history")
+    table = Table(title="Message history", border_style="pqc_border", header_style="pqc_system")
     table.add_column("When")
     table.add_column("Direction")
     table.add_column("Counter")

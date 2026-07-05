@@ -19,6 +19,7 @@
       <nav>
         <a href="./index.html">Home</a>
         <a href="./install.html">Install</a>
+        <a href="./client.html">Client</a>
         <a href="./index.html#download">Download</a>
         <a href="./license.html">QGPL</a>
       </nav>
@@ -37,7 +38,7 @@
           </p>
           <div class="actions">
             <a class="button primary" href="./install.html">Install First</a>
-            <a class="button secondary" href="./downloads/pqcove-chat-0.1.0.zip" download>
+            <a class="button secondary" href="./downloads/pqcove-chat-0.2.0.zip" download>
               Download ZIP
             </a>
           </div>
@@ -106,25 +107,26 @@
       <section>
         <div class="wrap">
           <div class="section-head">
-            <h2>2. Start Node and Client</h2>
+            <h2>2. Start the Clients</h2>
             <p>
-              Alice listens first. Bob starts his node and initiates the client
+              Alice listens first. Bob starts the same client and initiates the
               connection to Alice's reachable address.
             </p>
           </div>
           <div class="command-stack">
             <article class="step">
-              <h3>Alice starts the listening node</h3>
-              <pre><code>pqcove node --listen 0.0.0.0:7443 --data-dir ./alice --insecure-dev-mode</code></pre>
+              <h3>Alice starts the listening client</h3>
+              <pre><code>pqcove client --listen 0.0.0.0:7443 --data-dir ./alice --insecure-dev-mode</code></pre>
             </article>
             <article class="step">
               <h3>Bob starts the connecting client</h3>
-              <pre><code>pqcove node --listen 0.0.0.0:7444 --connect 192.168.1.20:7443 --data-dir ./bob --insecure-dev-mode</code></pre>
+              <pre><code>pqcove client --listen 0.0.0.0:7444 --connect 192.168.1.20:7443 --data-dir ./bob --insecure-dev-mode</code></pre>
             </article>
           </div>
           <div class="note" style="margin-top: 18px">
-            Bob is still running a PQCove node. "Client" here means Bob's node
-            initiates the outbound connection to Alice's listening address.
+            Each PQCove client is also a node. "Connecting client" means Bob's
+            client initiates the outbound connection to Alice's listening
+            address.
           </div>
         </div>
       </section>

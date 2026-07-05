@@ -36,11 +36,18 @@ class SecurityConfig:
 
 
 @dataclass(frozen=True)
+class UIConfig:
+    theme: str = "PQCove"
+    theme_file: str | None = None
+
+
+@dataclass(frozen=True)
 class AppConfig:
     profile_name: str
     data_dir: Path
     network: NetworkConfig
     security: SecurityConfig
+    ui: UIConfig
 
 
 def default_data_dir() -> Path:
@@ -60,11 +67,14 @@ def load_config(data_dir: Path | None = None, profile_name: str = "default") -> 
             data_dir=root,
             network=NetworkConfig(),
             security=SecurityConfig(),
+            ui=UIConfig(),
         )
     raw = tomllib.loads(config_path.read_text(encoding="utf-8"))
     network = raw.get("network", {})
     security = raw.get("security", {})
     profile = raw.get("profile", {})
+    ui = raw.get("ui", {})
+    theme_file_value = ui.get("theme_file")
     return AppConfig(
         profile_name=str(profile.get("name", profile_name)),
         data_dir=Path(profile.get("data_dir", str(root))).expanduser(),
@@ -84,6 +94,10 @@ def load_config(data_dir: Path | None = None, profile_name: str = "default") -> 
             ),
             store_plaintext_history=bool(security.get("store_plaintext_history", False)),
             insecure_dev_mode=bool(security.get("insecure_dev_mode", False)),
+        ),
+        ui=UIConfig(
+            theme=str(ui.get("theme", "PQCove")),
+            theme_file=str(theme_file_value) if theme_file_value else None,
         ),
     )
 
@@ -118,6 +132,10 @@ require_verified_peers = false
 allow_unverified_first_contact = true
 store_plaintext_history = {str(store_plaintext_history).lower()}
 insecure_dev_mode = {str(insecure_dev_mode).lower()}
+
+[ui]
+theme = "PQCove"
+# theme_file = "themes/my-theme.toml"
 
 [crypto]
 kem = "ML-KEM-768"

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="PQCove Chat irssi-style Python CLI client with fast autocomplete, help chat, and themes."
+    />
+    <title>PQCove Client</title>
+    <link rel="stylesheet" href="./docs.css" />
+  </head>
+  <body>
+    <header class="topbar" aria-label="Primary navigation">
+      <a class="brand" href="./index.html" aria-label="PQCove Chat home">
+        <span class="brand-mark">PQ</span>
+        <span>PQCove Chat</span>
+      </a>
+      <nav>
+        <a href="./index.html">Home</a>
+        <a href="./install.html">Install</a>
+        <a href="./chat-example.html">Local Chat</a>
+        <a href="./license.html">QGPL</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="page-hero">
+        <div class="wrap">
+          <p class="eyebrow">Client</p>
+          <h1>Irssi-Style CLI</h1>
+          <p class="lead">
+            PQCove 0.2.0 adds a faster, friendlier Python terminal client with
+            slash commands, TAB autocomplete, a bottom status bar, a chat-style
+            help walkthrough, and configurable themes.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="./downloads/pqcove-chat-0.2.0.zip" download>
+              Download ZIP
+            </a>
+            <a class="button secondary" href="./chat-example.html">Two-IP Example</a>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Start the Client</h2>
+            <p>
+              The client keeps the peer-to-peer node behavior and adds the
+              interactive terminal interface.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="step">
+              <h3>Alice</h3>
+              <pre><code>pqcove init --name Alice --data-dir ./alice --insecure-dev-mode
+pqcove client --listen 0.0.0.0:7443 --data-dir ./alice --insecure-dev-mode</code></pre>
+            </article>
+            <article class="step">
+              <h3>Bob</h3>
+              <pre><code>pqcove init --name Bob --data-dir ./bob --insecure-dev-mode
+pqcove client --listen 0.0.0.0:7444 --connect 192.168.1.20:7443 --data-dir ./bob --insecure-dev-mode</code></pre>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Fast Input</h2>
+            <p>
+              Press TAB after <code>/</code> to complete commands. Peer-aware
+              commands complete known peer IDs.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="panel">
+              <h3>Core commands</h3>
+              <pre><code>/help
+/connect &lt;host:port&gt;
+/peers
+/use &lt;peer-id&gt;
+/msg &lt;peer-id&gt; &lt;message&gt;
+/pin &lt;peer-id&gt;
+/verify &lt;peer-id&gt;
+/theme [name|path]
+/quit</code></pre>
+            </article>
+            <article class="panel">
+              <h3>Chat-style help</h3>
+              <pre><code>/help
+/help commands
+/help themes</code></pre>
+              <p class="muted">
+                The default help view shows a two-IP conversation between
+                Alice at <code>192.168.1.20</code> and Bob at
+                <code>192.168.1.30</code>.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Themes</h2>
+            <p>
+              The default <code>PQCove</code> theme uses the omarchy.lt
+              dark palette with cyan and green accents. Dark and light themes
+              are built in.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="step">
+              <h3>Use a built-in theme</h3>
+              <pre><code>pqcove theme list
+pqcove client --theme PQCove
+pqcove client --theme dark
+pqcove client --theme light</code></pre>
+            </article>
+            <article class="step">
+              <h3>Create a custom theme</h3>
+              <pre><code>pqcove theme create my-theme --out my-theme.toml
+pqcove theme show --theme-file my-theme.toml
+pqcove client --theme-file my-theme.toml</code></pre>
+            </article>
+          </div>
+          <div class="note callout" style="margin-top: 18px">
+            Custom themes are TOML files with <code>#RRGGBB</code> colors for
+            background, surfaces, text, muted text, accents, success, warning,
+            error, and border styles.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>© 2026 PQCove Chat</span>
+        <span>License: QGPL v3.0</span>
+        <span>
+          Author:
+          <a href="https://sarunasgrigaliunas.lt" rel="author">dr. Šarūnas Grigaliūnas</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>
