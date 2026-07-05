@@ -1,0 +1,138 @@
+# PQCove Chat
+
+PQCove Chat is a Python CLI peer-to-peer messenger designed for private,
+secure communication in the post-quantum era.
+
+Each node acts as both a client and a server. Messages are protected with a
+hybrid cryptographic design combining classical key exchange with
+post-quantum cryptography.
+
+## Security warning
+
+This is a research prototype for hybrid post-quantum encrypted peer-to-peer messaging.
+It has not been independently audited and must not be used as the sole protection
+mechanism for high-risk production communications.
+
+The secure default expects `liboqs-python` for ML-KEM-768 and ML-DSA-65. If OQS
+is not installed, `--insecure-dev-mode` enables a clearly marked classical
+development shim so local demos and tests can still run. Do not use that mode
+for real communications.
+
+## Installation
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+```
+
+For real post-quantum operations, install OQS support too:
+
+```bash
+python -m pip install -e ".[pqc,dev]"
+```
+
+## Initialize identity
+
+```bash
+pqcove init --name Alice --data-dir ./alice --insecure-dev-mode
+```
+
+Without `--insecure-dev-mode`, initialization requires a working OQS backend.
+Private identity keys are encrypted with a passphrase using scrypt and
+AES-256-GCM.
+
+## Run two local nodes
+
+Terminal 1:
+
+```bash
+pqcove node --listen 127.0.0.1:7443 --data-dir ./alice --insecure-dev-mode
+```
+
+Terminal 2:
+
+```bash
+pqcove init --name Bob --data-dir ./bob --insecure-dev-mode
+pqcove node --listen 127.0.0.1:7444 --connect 127.0.0.1:7443 --data-dir ./bob --insecure-dev-mode
+```
+
+## Connect remote peer
+
+Inside a running node:
+
+```text
+/connect 192.168.1.20:7443
+```
+
+Or start with one or more outbound peers:
+
+```bash
+pqcove node --listen 0.0.0.0:7443 --connect 192.168.1.20:7443 --connect 192.168.1.30:7443
+```
+
+## Pairing PIN
+
+Every established session derives the same 9-digit pairing PIN on both peers,
+formatted as:
+
+```text
+XXX-XXX-XXX
+```
+
+Show it in the shell:
+
+```text
+/pin <peer-id>
+```
+
+Or from the CLI after a session has been stored:
+
+```bash
+pqcove pairing-pin <peer-id> --data-dir ./alice
+```
+
+Compare the pairing PIN out of band before trusting a new peer.
+
+## Verify peer
+
+```bash
+pqcove peers --data-dir ./alice
+pqcove verify <peer-id> --sas --data-dir ./alice
+```
+
+Compare both the fingerprint and pairing PIN out of band. Type `YES` only if
+they match what the other person sees.
+
+## Send messages
+
+Inside the shell:
+
+```text
+/peers
+/use <peer-id>
+Hello Alice, this is a hybrid encrypted message.
+```
+
+You can also send directly when the peer has a stored address:
+
+```bash
+pqcove send <peer-id> "Hello" --data-dir ./bob --insecure-dev-mode
+```
+
+## Known limitations
+
+- This prototype has not been audited.
+- The OQS dependency is optional and environment dependent.
+- The development PQC shim is intentionally insecure and must be explicitly enabled.
+- There is no relay, NAT traversal, group chat, file transfer, or multi-device sync.
+- Plaintext history is disabled by default.
+
+## Development commands
+
+```bash
+python -m pytest
+ruff check .
+ruff format .
+mypy src
+```

@@ -1,0 +1,1849 @@
+# Codex Technical Specification
+
+## Python CLI Application Design: Hybrid PQC Peer-to-Peer Chat
+
+## 1. Objective
+
+Build a **Python CLI chat application** where every running instance acts **simultaneously as a server and a client**.
+
+The application must support:
+
+* peer-to-peer text communication;
+* inbound listening socket;
+* outbound peer connections;
+* hybrid post-quantum end-to-end encryption;
+* interactive terminal chat;
+* Windows, Linux, and macOS compatibility;
+* clean Python package structure;
+* testable cryptographic and networking components;
+* secure-by-default behavior.
+
+The result should be a production-quality **prototype**, not a certified cryptographic product.
+
+---
+
+# 2. Application Name
+
+Use the working name:
+
+```text
+pqcchat
+```
+
+Python package name:
+
+```text
+pqcchat
+```
+
+CLI command:
+
+```bash
+pqcchat
+```
+
+---
+
+# 3. Core Design Principle
+
+Each node is both:
+
+```text
+Server role:
+- listens for inbound TCP peer connections;
+- accepts handshake requests;
+- decrypts and displays incoming messages.
+
+Client role:
+- connects to remote peers;
+- initiates handshakes;
+- encrypts and sends messages.
+```
+
+A single process must be able to do both at the same time:
+
+```bash
+pqcchat node --listen 0.0.0.0:7443 --connect 192.168.1.20:7443
+```
+
+The above command starts a local server and also connects to another node.
+
+---
+
+# 4. High-Level Architecture
+
+```text
++-------------------------------------------------------------+
+|                       pqcchat CLI                           |
+|                                                             |
+|  +-------------------+    +-------------------------------+ |
+|  | Interactive Shell |<-->| Message Router                | |
+|  +-------------------+    +-------------------------------+ |
+|                                   |                         |
+|                                   v                         |
+|  +-------------------+    +-------------------------------+ |
+|  | Inbound Listener  |<-->| Peer Connection Manager       | |
+|  +-------------------+    +-------------------------------+ |
+|                                   |                         |
+|                                   v                         |
+|  +-------------------+    +-------------------------------+ |
+|  | Outbound Dialer   |<-->| Hybrid PQC Session Manager    | |
+|  +-------------------+    +-------------------------------+ |
+|                                   |                         |
+|                                   v                         |
+|  +-------------------+    +-------------------------------+ |
+|  | SQLite Storage    |<-->| Crypto Provider Abstraction   | |
+|  +-------------------+    +-------------------------------+ |
++-------------------------------------------------------------+
+```
+
+---
+
+# 5. Recommended Technology Stack
+
+## 5.1 Runtime
+
+```text
+Python: 3.11+
+Async model: asyncio
+```
+
+## 5.2 CLI and terminal UI
+
+Use:
+
+```text
+typer
+rich
+prompt_toolkit
+```
+
+Purpose:
+
+| Library          | Purpose                       |
+| ---------------- | ----------------------------- |
+| `typer`          | CLI command structure         |
+| `rich`           | formatted terminal output     |
+| `prompt_toolkit` | interactive async input shell |
+
+## 5.3 Networking
+
+Use:
+
+```text
+asyncio.start_server
+asyncio.open_connection
+```
+
+Protocol:
+
+```text
+TCP with length-prefixed JSON frames
+```
+
+Do not use pickle or unsafe deserialization.
+
+## 5.4 Cryptography
+
+Use a provider abstraction.
+
+Production provider:
+
+```text
+liboqs-python / oqs
+cryptography
+```
+
+Required algorithms:
+
+```text
+Classical KEX: X25519
+PQC KEM: ML-KEM-768
+Classical signature: Ed25519
+PQC signature: ML-DSA-65
+Symmetric encryption: AES-256-GCM
+KDF: HKDF-SHA256
+Hash: SHA-256
+```
+
+Testing provider:
+
+```text
+Deterministic fake crypto provider for unit tests only
+```
+
+Classical-only insecure mode may exist only behind:
+
+```bash
+--insecure-dev-mode
+```
+
+It must never be enabled by default.
+
+---
+
+# 6. Repository Structure
+
+Codex should create the following structure:
+
+```text
+pqcchat/
+├── pyproject.toml
+├── README.md
+├── LICENSE
+├── src/
+│   └── pqcchat/
+│       ├── __init__.py
+│       ├── __main__.py
+│       ├── cli.py
+│       ├── config.py
+│       ├── constants.py
+│       ├── logging_config.py
+│       │
+│       ├── crypto/
+│       │   ├── __init__.py
+│       │   ├── provider.py
+│       │   ├── hybrid.py
+│       │   ├── identity.py
+│       │   ├── session.py
+│       │   ├── storage_crypto.py
+│       │   └── errors.py
+│       │
+│       ├── protocol/
+│       │   ├── __init__.py
+│       │   ├── frames.py
+│       │   ├── messages.py
+│       │   ├── handshake.py
+│       │   ├── validation.py
+│       │   └── errors.py
+│       │
+│       ├── network/
+│       │   ├── __init__.py
+│       │   ├── listener.py
+│       │   ├── dialer.py
+│       │   ├── connection.py
+│       │   ├── peer_manager.py
+│       │   └── errors.py
+│       │
+│       ├── shell/
+│       │   ├── __init__.py
+│       │   ├── interactive.py
+│       │   ├── commands.py
+│       │   └── rendering.py
+│       │
+│       ├── storage/
+│       │   ├── __init__.py
+│       │   ├── database.py
+│       │   ├── models.py
+│       │   └── migrations.py
+│       │
+│       └── utils/
+│           ├── __init__.py
+│           ├── encoding.py
+│           ├── time.py
+│           └── ids.py
+│
+└── tests/
+    ├── test_frames.py
+    ├── test_handshake.py
+    ├── test_crypto_provider.py
+    ├── test_session_derivation.py
+    ├── test_message_encryption.py
+    ├── test_peer_manager.py
+    └── test_integration_two_nodes.py
+```
+
+---
+
+# 7. CLI Commands
+
+## 7.1 Initialize local identity
+
+```bash
+pqcchat init
+```
+
+Creates:
+
+```text
+local identity keys
+local device keys
+encrypted local key store
+SQLite database
+default config file
+```
+
+Optional parameters:
+
+```bash
+pqcchat init --profile default
+pqcchat init --name "Sarunas"
+pqcchat init --data-dir ~/.pqcchat
+```
+
+Expected output:
+
+```text
+Local PQC identity created.
+
+Peer ID:
+  pqc1-8f2a9c...
+
+Fingerprint:
+  SHA256:ABCD-EF12-...
+
+Store this fingerprint safely.
+```
+
+---
+
+## 7.2 Start node
+
+```bash
+pqcchat node --listen 0.0.0.0:7443
+```
+
+Starts:
+
+```text
+inbound TCP server
+interactive terminal shell
+message router
+peer manager
+```
+
+---
+
+## 7.3 Start node and connect to peer
+
+```bash
+pqcchat node --listen 0.0.0.0:7443 --connect 192.168.1.20:7443
+```
+
+Multiple peers:
+
+```bash
+pqcchat node \
+  --listen 0.0.0.0:7443 \
+  --connect 192.168.1.20:7443 \
+  --connect 192.168.1.30:7443
+```
+
+---
+
+## 7.4 Show local identity
+
+```bash
+pqcchat identity
+```
+
+Output:
+
+```text
+Peer ID: pqc1-...
+Display name: Sarunas
+Fingerprint: SHA256:...
+PQC signature algorithm: ML-DSA-65
+PQC KEM algorithm: ML-KEM-768
+Classical signature algorithm: Ed25519
+Classical KEX algorithm: X25519
+```
+
+---
+
+## 7.5 Show known peers
+
+```bash
+pqcchat peers
+```
+
+Output table:
+
+```text
+Peer ID              Name       Verified   Last Seen
+pqc1-3ac...          Alice      yes        2026-07-05 13:20
+pqc1-9de...          Bob        no         2026-07-05 12:58
+```
+
+---
+
+## 7.6 Verify peer
+
+```bash
+pqcchat verify <peer-id>
+```
+
+Shows:
+
+```text
+Peer fingerprint:
+SHA256:ABCD-EF12-...
+
+Compare this fingerprint out-of-band.
+Type YES to mark this peer as verified:
+```
+
+Optional SAS mode:
+
+```bash
+pqcchat verify <peer-id> --sas
+```
+
+---
+
+## 7.7 Send non-interactive message
+
+```bash
+pqcchat send <peer-id> "Hello from PQC chat"
+```
+
+This command should work only when a session exists or when the peer is reachable from the address book.
+
+---
+
+## 7.8 Export public identity
+
+```bash
+pqcchat export-public --out identity.json
+```
+
+Exported identity must contain only public material:
+
+```json
+{
+  "type": "pqcchat.public_identity.v1",
+  "peer_id": "pqc1-...",
+  "display_name": "Sarunas",
+  "fingerprint": "SHA256:...",
+  "algorithms": {
+    "kem": "ML-KEM-768",
+    "pqc_signature": "ML-DSA-65",
+    "classical_signature": "Ed25519",
+    "classical_kex": "X25519"
+  },
+  "public_keys": {
+    "ed25519": "...",
+    "ml_dsa_65": "..."
+  }
+}
+```
+
+---
+
+# 8. Interactive Shell
+
+When running:
+
+```bash
+pqcchat node --listen 0.0.0.0:7443
+```
+
+The application enters interactive shell mode.
+
+Supported commands:
+
+```text
+/help
+/connect <host:port>
+/peers
+/use <peer-id>
+/msg <peer-id> <message>
+/verify <peer-id>
+/fingerprint <peer-id>
+/history <peer-id>
+/disconnect <peer-id>
+/status
+/quit
+```
+
+Convenience behavior:
+
+```text
+/use <peer-id>
+```
+
+sets the active peer.
+
+After that, plain text input should be sent to the active peer:
+
+```text
+pqcchat> /use pqc1-3ac...
+active peer: Alice
+
+pqcchat> Hello Alice
+```
+
+Incoming messages should be displayed asynchronously:
+
+```text
+[13:44:12] Alice: Hello Sarunas
+```
+
+Security indicators:
+
+```text
+[verified]
+[unverified]
+[session: X25519+ML-KEM-768]
+```
+
+Example:
+
+```text
+[13:44:12] Alice [verified, PQC]: Hello Sarunas
+```
+
+---
+
+# 9. Peer-to-Peer Network Model
+
+## 9.1 Node identity
+
+Each node has a persistent identity:
+
+```text
+peer_id
+display_name
+Ed25519 identity key pair
+ML-DSA-65 identity key pair
+```
+
+Each runtime session has ephemeral session material:
+
+```text
+ephemeral X25519 key pair
+ephemeral ML-KEM-768 key pair
+session ID
+message counters
+AEAD send key
+AEAD receive key
+```
+
+---
+
+## 9.2 Addressing
+
+Manual addressing for MVP:
+
+```text
+host:port
+```
+
+Example:
+
+```text
+192.168.1.20:7443
+localhost:7444
+```
+
+Peer records should store:
+
+```text
+peer_id
+display_name
+last_known_host
+last_known_port
+fingerprint
+verification_status
+last_seen_at
+```
+
+---
+
+## 9.3 Simultaneous connections
+
+If two nodes connect to each other at the same time, duplicate sessions may appear.
+
+Implement deterministic connection deduplication:
+
+```text
+If both inbound and outbound connections exist for the same peer:
+    compare local peer_id and remote peer_id lexicographically.
+
+    If local peer_id < remote peer_id:
+        keep outbound connection
+        close inbound duplicate
+    Else:
+        keep inbound connection
+        close outbound duplicate
+```
+
+Log this as:
+
+```text
+Duplicate peer connection detected. Keeping deterministic connection.
+```
+
+Do not print cryptographic secrets.
+
+---
+
+# 10. Protocol Framing
+
+Use length-prefixed JSON frames.
+
+Frame format:
+
+```text
+4-byte unsigned big-endian length
+UTF-8 JSON payload
+```
+
+Maximum frame size:
+
+```text
+2 MiB for normal frames
+```
+
+Future file transfer should use chunking.
+
+Do not allow unlimited frame size.
+
+---
+
+## 10.1 Frame example
+
+```json
+{
+  "type": "pqcchat.msg.v1",
+  "session_id": "sess_7d91...",
+  "sender_peer_id": "pqc1-...",
+  "counter": 42,
+  "nonce": "base64...",
+  "ciphertext": "base64...",
+  "aad": "base64..."
+}
+```
+
+---
+
+# 11. Protocol Message Types
+
+Implement the following message types:
+
+```text
+pqcchat.hello_init.v1
+pqcchat.hello_resp.v1
+pqcchat.msg.v1
+pqcchat.ack.v1
+pqcchat.ping.v1
+pqcchat.pong.v1
+pqcchat.error.v1
+```
+
+---
+
+## 11.1 HELLO_INIT
+
+Sent by outbound connector.
+
+```json
+{
+  "type": "pqcchat.hello_init.v1",
+  "protocol_version": "1.0",
+  "peer_id": "pqc1-initiator...",
+  "display_name": "Alice",
+  "supported": {
+    "kem": ["ML-KEM-768"],
+    "classical_kex": ["X25519"],
+    "pqc_signature": ["ML-DSA-65"],
+    "classical_signature": ["Ed25519"],
+    "aead": ["AES-256-GCM"],
+    "kdf": ["HKDF-SHA256"]
+  },
+  "identity_public_keys": {
+    "ed25519": "base64...",
+    "ml_dsa_65": "base64..."
+  },
+  "ephemeral": {
+    "x25519_public": "base64...",
+    "ml_kem_768_public": "base64..."
+  },
+  "timestamp": "2026-07-05T13:00:00Z",
+  "nonce": "base64-random-32-bytes",
+  "signature": {
+    "ed25519": "base64...",
+    "ml_dsa_65": "base64..."
+  }
+}
+```
+
+The signature must cover the canonical JSON form of the message without the `signature` field.
+
+---
+
+## 11.2 HELLO_RESP
+
+Sent by inbound listener after validating `HELLO_INIT`.
+
+```json
+{
+  "type": "pqcchat.hello_resp.v1",
+  "protocol_version": "1.0",
+  "peer_id": "pqc1-responder...",
+  "display_name": "Bob",
+  "selected": {
+    "kem": "ML-KEM-768",
+    "classical_kex": "X25519",
+    "pqc_signature": "ML-DSA-65",
+    "classical_signature": "Ed25519",
+    "aead": "AES-256-GCM",
+    "kdf": "HKDF-SHA256"
+  },
+  "identity_public_keys": {
+    "ed25519": "base64...",
+    "ml_dsa_65": "base64..."
+  },
+  "ephemeral": {
+    "x25519_public": "base64...",
+    "ml_kem_768_ciphertext": "base64..."
+  },
+  "timestamp": "2026-07-05T13:00:01Z",
+  "nonce": "base64-random-32-bytes",
+  "signature": {
+    "ed25519": "base64...",
+    "ml_dsa_65": "base64..."
+  }
+}
+```
+
+The responder must:
+
+```text
+1. Validate HELLO_INIT.
+2. Generate ephemeral X25519 key pair.
+3. Perform X25519 ECDH using responder private key and initiator public key.
+4. Encapsulate using initiator ephemeral ML-KEM-768 public key.
+5. Sign HELLO_RESP.
+6. Derive the session keys.
+```
+
+The initiator must:
+
+```text
+1. Validate HELLO_RESP.
+2. Perform X25519 ECDH using initiator private key and responder public key.
+3. Decapsulate ML-KEM-768 ciphertext.
+4. Derive the same session keys.
+```
+
+---
+
+# 12. Hybrid PQC Handshake
+
+## 12.1 Shared secret derivation
+
+Both peers derive:
+
+```text
+x25519_shared_secret
+mlkem_shared_secret
+transcript_hash
+```
+
+Then:
+
+```text
+hybrid_secret = HKDF-Extract(
+    salt = transcript_hash,
+    input_key_material = x25519_shared_secret || mlkem_shared_secret
+)
+```
+
+Then expand:
+
+```text
+session_master_secret = HKDF-Expand(
+    prk = hybrid_secret,
+    info = "pqcchat-v1/session-master",
+    length = 32
+)
+```
+
+---
+
+## 12.2 Directional keys
+
+Generate deterministic directional keys:
+
+```text
+low_peer_id  = min(local_peer_id, remote_peer_id)
+high_peer_id = max(local_peer_id, remote_peer_id)
+```
+
+Derive:
+
+```text
+key_low_to_high = HKDF-Expand(
+    prk = session_master_secret,
+    info = "pqcchat-v1/aead/" || low_peer_id || "->" || high_peer_id,
+    length = 32
+)
+
+key_high_to_low = HKDF-Expand(
+    prk = session_master_secret,
+    info = "pqcchat-v1/aead/" || high_peer_id || "->" || low_peer_id,
+    length = 32
+)
+```
+
+If local peer is `low_peer_id`, then:
+
+```text
+send_key = key_low_to_high
+recv_key = key_high_to_low
+```
+
+Otherwise:
+
+```text
+send_key = key_high_to_low
+recv_key = key_low_to_high
+```
+
+---
+
+## 12.3 Nonce construction
+
+Use AES-GCM with 96-bit nonce.
+
+Nonce format:
+
+```text
+32-bit random session nonce prefix
+64-bit message counter
+```
+
+For each direction:
+
+```text
+nonce = session_nonce_prefix || uint64_be(counter)
+```
+
+Counters start at:
+
+```text
+1
+```
+
+Reject:
+
+```text
+counter = 0
+reused counter
+counter lower than last accepted counter
+malformed nonce
+```
+
+---
+
+# 13. Message Encryption
+
+Plaintext message object before encryption:
+
+```json
+{
+  "type": "pqcchat.plaintext_message.v1",
+  "message_id": "msg_...",
+  "sender_peer_id": "pqc1-...",
+  "recipient_peer_id": "pqc1-...",
+  "created_at": "2026-07-05T13:20:00Z",
+  "body": "Hello",
+  "content_type": "text/plain"
+}
+```
+
+AAD must include:
+
+```json
+{
+  "protocol": "pqcchat-v1",
+  "session_id": "sess_...",
+  "sender_peer_id": "pqc1-...",
+  "recipient_peer_id": "pqc1-...",
+  "counter": 42
+}
+```
+
+Encrypted frame:
+
+```json
+{
+  "type": "pqcchat.msg.v1",
+  "session_id": "sess_...",
+  "sender_peer_id": "pqc1-...",
+  "recipient_peer_id": "pqc1-...",
+  "counter": 42,
+  "nonce": "base64...",
+  "aad": "base64-canonical-json...",
+  "ciphertext": "base64..."
+}
+```
+
+On receive:
+
+```text
+1. Validate frame schema.
+2. Verify session exists.
+3. Verify counter is valid and not replayed.
+4. Rebuild or parse AAD.
+5. Decrypt using recv_key.
+6. Parse plaintext JSON.
+7. Validate sender and recipient fields.
+8. Display message.
+9. Store encrypted and optionally plaintext history depending on config.
+```
+
+Default storage policy:
+
+```text
+Store ciphertext.
+Do not store plaintext unless user enables --store-plaintext-history.
+```
+
+---
+
+# 14. Local Storage
+
+Use SQLite.
+
+Default data directory:
+
+```text
+platform-specific user data directory
+```
+
+Use `platformdirs`.
+
+Examples:
+
+```text
+Windows: %APPDATA%\pqcchat
+macOS: ~/Library/Application Support/pqcchat
+Linux: ~/.local/share/pqcchat
+```
+
+---
+
+## 14.1 SQLite schema
+
+### table: local_identity
+
+```sql
+CREATE TABLE local_identity (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    peer_id TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    ed25519_public BLOB NOT NULL,
+    ed25519_private_encrypted BLOB NOT NULL,
+    ml_dsa_public BLOB NOT NULL,
+    ml_dsa_private_encrypted BLOB NOT NULL,
+    created_at TEXT NOT NULL
+);
+```
+
+### table: peers
+
+```sql
+CREATE TABLE peers (
+    peer_id TEXT PRIMARY KEY,
+    display_name TEXT,
+    fingerprint TEXT NOT NULL,
+    ed25519_public BLOB NOT NULL,
+    ml_dsa_public BLOB NOT NULL,
+    verification_status TEXT NOT NULL,
+    last_known_host TEXT,
+    last_known_port INTEGER,
+    first_seen_at TEXT NOT NULL,
+    last_seen_at TEXT
+);
+```
+
+Allowed `verification_status`:
+
+```text
+unverified
+verified
+blocked
+```
+
+### table: messages
+
+```sql
+CREATE TABLE messages (
+    message_id TEXT PRIMARY KEY,
+    peer_id TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    counter INTEGER NOT NULL,
+    ciphertext BLOB NOT NULL,
+    plaintext_optional BLOB,
+    created_at TEXT NOT NULL,
+    received_at TEXT
+);
+```
+
+Allowed `direction`:
+
+```text
+inbound
+outbound
+```
+
+### table: sessions
+
+```sql
+CREATE TABLE sessions (
+    session_id TEXT PRIMARY KEY,
+    peer_id TEXT NOT NULL,
+    algorithm_suite TEXT NOT NULL,
+    established_at TEXT NOT NULL,
+    closed_at TEXT,
+    verified_at_start INTEGER NOT NULL
+);
+```
+
+---
+
+# 15. Key Storage
+
+Private keys must be encrypted at rest.
+
+For MVP, use:
+
+```text
+passphrase-based encryption
+scrypt KDF
+AES-256-GCM
+```
+
+Required behavior:
+
+```text
+pqcchat init
+```
+
+asks for passphrase twice.
+
+```text
+pqcchat node
+```
+
+asks for passphrase to unlock local identity.
+
+Never print private keys.
+
+Never log private keys.
+
+Never store raw private keys.
+
+---
+
+# 16. Configuration File
+
+Use TOML.
+
+Example:
+
+```toml
+[profile]
+name = "Sarunas"
+data_dir = "~/.local/share/pqcchat"
+
+[network]
+listen_host = "0.0.0.0"
+listen_port = 7443
+connect_timeout_seconds = 10
+reconnect = true
+reconnect_initial_delay_seconds = 2
+reconnect_max_delay_seconds = 60
+heartbeat_interval_seconds = 30
+
+[security]
+require_verified_peers = false
+allow_unverified_first_contact = true
+store_plaintext_history = false
+insecure_dev_mode = false
+
+[crypto]
+kem = "ML-KEM-768"
+pqc_signature = "ML-DSA-65"
+classical_signature = "Ed25519"
+classical_kex = "X25519"
+aead = "AES-256-GCM"
+kdf = "HKDF-SHA256"
+```
+
+---
+
+# 17. Error Handling
+
+Define structured errors.
+
+Examples:
+
+```text
+ProtocolError
+FrameTooLargeError
+InvalidMessageTypeError
+HandshakeFailedError
+SignatureVerificationError
+UnsupportedAlgorithmError
+SessionNotFoundError
+ReplayDetectedError
+PeerBlockedError
+CryptoProviderUnavailableError
+```
+
+Network failures must not crash the whole node.
+
+Expected behavior:
+
+```text
+- close the affected connection;
+- show a short user-readable error;
+- write detailed sanitized debug log if debug mode is enabled;
+- keep the local listener running.
+```
+
+---
+
+# 18. Logging
+
+Use Python `logging`.
+
+Default log level:
+
+```text
+INFO
+```
+
+Debug mode:
+
+```bash
+pqcchat node --debug
+```
+
+Never log:
+
+```text
+private keys
+shared secrets
+session keys
+plaintext messages unless explicit debug unsafe mode is enabled
+passphrases
+raw decrypted payloads
+```
+
+Safe to log:
+
+```text
+peer_id
+connection status
+selected algorithm suite
+message_id
+session_id
+verification status
+error class
+```
+
+---
+
+# 19. Security Requirements
+
+## 19.1 Threat model
+
+The application should protect against:
+
+```text
+passive network attacker
+active network attacker without verified identity keys
+message replay
+basic downgrade attempt
+malformed protocol frames
+unauthorized plaintext disclosure by transport layer
+```
+
+The application does not protect against:
+
+```text
+compromised endpoint
+malware on user device
+stolen unlocked private keys
+traffic analysis
+global passive adversary
+denial of service
+user accepting wrong fingerprint
+```
+
+---
+
+## 19.2 Mandatory controls
+
+| Control                   | Requirement                                                        |
+| ------------------------- | ------------------------------------------------------------------ |
+| End-to-end encryption     | Server/listener transport must only see ciphertext after handshake |
+| Hybrid key agreement      | Use X25519 + ML-KEM-768                                            |
+| Hybrid identity           | Use Ed25519 + ML-DSA-65 signatures                                 |
+| Downgrade protection      | Include selected algorithms in transcript hash                     |
+| Replay protection         | Reject reused or decreasing counters                               |
+| Key confirmation          | Both sides must derive same session ID from transcript             |
+| Peer verification         | TOFU allowed, manual verification supported                        |
+| Secure storage            | Encrypt private keys at rest                                       |
+| Frame limits              | Reject oversized frames                                            |
+| No unsafe deserialization | Do not use pickle, eval, or exec                                   |
+| Clear insecure mode       | Any fallback must be visibly marked insecure                       |
+
+---
+
+# 20. Session ID
+
+Derive session ID as:
+
+```text
+session_id = "sess_" || base64url(
+    SHA256(
+        "pqcchat-v1/session-id" ||
+        transcript_hash ||
+        low_peer_id ||
+        high_peer_id
+    )[0:16]
+)
+```
+
+The same session ID must be computed by both peers.
+
+---
+
+# 21. Peer Verification Model
+
+## 21.1 First contact
+
+On first contact:
+
+```text
+Peer Alice connected.
+Fingerprint: SHA256:ABCD-EF12-...
+Status: unverified
+```
+
+Unless config requires verified peers, communication may proceed but must show:
+
+```text
+[unverified]
+```
+
+## 21.2 Manual verification
+
+User runs:
+
+```bash
+/verify <peer-id>
+```
+
+Then confirms fingerprint out-of-band.
+
+After successful confirmation:
+
+```text
+Peer marked as verified.
+```
+
+## 21.3 Identity change
+
+If a known peer presents a different public identity key:
+
+```text
+WARNING: Peer identity changed.
+Previous fingerprint: ...
+New fingerprint: ...
+Connection blocked until manually approved.
+```
+
+Default behavior:
+
+```text
+block connection
+do not auto-update peer identity
+```
+
+---
+
+# 22. Networking Behavior
+
+## 22.1 Listener
+
+The listener must:
+
+```text
+bind to configured host and port
+accept multiple peers
+spawn async task per connection
+validate frame size
+perform responder handshake
+register established session
+forward decrypted messages to shell renderer
+```
+
+## 22.2 Dialer
+
+The dialer must:
+
+```text
+connect to configured peer address
+perform initiator handshake
+register established session
+reconnect with exponential backoff if enabled
+stop reconnecting if peer is blocked
+```
+
+## 22.3 Heartbeat
+
+Every active connection should send:
+
+```json
+{
+  "type": "pqcchat.ping.v1",
+  "timestamp": "2026-07-05T13:30:00Z"
+}
+```
+
+Expected response:
+
+```json
+{
+  "type": "pqcchat.pong.v1",
+  "timestamp": "2026-07-05T13:30:00Z"
+}
+```
+
+If no response within timeout:
+
+```text
+mark connection unhealthy
+close connection
+optionally reconnect
+```
+
+---
+
+# 23. Minimal Implementation Flow
+
+## 23.1 First terminal
+
+```bash
+pqcchat init --name Alice --data-dir ./alice
+pqcchat node --listen 127.0.0.1:7443 --data-dir ./alice
+```
+
+## 23.2 Second terminal
+
+```bash
+pqcchat init --name Bob --data-dir ./bob
+pqcchat node --listen 127.0.0.1:7444 --connect 127.0.0.1:7443 --data-dir ./bob
+```
+
+## 23.3 Interactive usage
+
+Bob:
+
+```text
+/use pqc1-alice...
+Hello Alice
+```
+
+Alice sees:
+
+```text
+[13:40:00] Bob [unverified, PQC]: Hello Alice
+```
+
+Alice replies:
+
+```text
+Hello Bob
+```
+
+Bob sees:
+
+```text
+[13:40:05] Alice [unverified, PQC]: Hello Bob
+```
+
+---
+
+# 24. Python Interfaces
+
+## 24.1 Crypto provider interface
+
+Create:
+
+```python
+class CryptoProvider(Protocol):
+    def generate_ed25519_keypair(self) -> Ed25519KeyPair:
+        ...
+
+    def ed25519_sign(self, private_key: bytes, message: bytes) -> bytes:
+        ...
+
+    def ed25519_verify(self, public_key: bytes, message: bytes, signature: bytes) -> None:
+        ...
+
+    def generate_ml_dsa_keypair(self) -> PqcSignatureKeyPair:
+        ...
+
+    def ml_dsa_sign(self, private_key: bytes, message: bytes) -> bytes:
+        ...
+
+    def ml_dsa_verify(self, public_key: bytes, message: bytes, signature: bytes) -> None:
+        ...
+
+    def generate_x25519_keypair(self) -> X25519KeyPair:
+        ...
+
+    def x25519_shared_secret(self, private_key: bytes, peer_public_key: bytes) -> bytes:
+        ...
+
+    def generate_ml_kem_keypair(self) -> KemKeyPair:
+        ...
+
+    def ml_kem_encapsulate(self, public_key: bytes) -> tuple[bytes, bytes]:
+        """
+        Returns:
+            ciphertext, shared_secret
+        """
+        ...
+
+    def ml_kem_decapsulate(self, private_key: bytes, ciphertext: bytes) -> bytes:
+        ...
+
+    def hkdf(self, ikm: bytes, salt: bytes, info: bytes, length: int) -> bytes:
+        ...
+
+    def aes_gcm_encrypt(self, key: bytes, nonce: bytes, plaintext: bytes, aad: bytes) -> bytes:
+        ...
+
+    def aes_gcm_decrypt(self, key: bytes, nonce: bytes, ciphertext: bytes, aad: bytes) -> bytes:
+        ...
+```
+
+---
+
+## 24.2 Session object
+
+```python
+@dataclass
+class SecureSession:
+    session_id: str
+    peer_id: str
+    peer_display_name: str
+    algorithm_suite: str
+    send_key: bytes
+    recv_key: bytes
+    send_nonce_prefix: bytes
+    recv_nonce_prefix: bytes
+    send_counter: int = 1
+    recv_highest_counter: int = 0
+    verified_at_start: bool = False
+    established_at: datetime = field(default_factory=utcnow)
+```
+
+---
+
+## 24.3 Peer connection object
+
+```python
+@dataclass
+class PeerConnection:
+    peer_id: str
+    reader: asyncio.StreamReader
+    writer: asyncio.StreamWriter
+    session: SecureSession
+    direction: Literal["inbound", "outbound"]
+    remote_host: str
+    remote_port: int
+    connected_at: datetime
+```
+
+---
+
+# 25. Frame Encoding Rules
+
+Implement canonical JSON:
+
+```text
+sort_keys=True
+separators=(",", ":")
+UTF-8 encoding
+```
+
+Base64:
+
+```text
+URL-safe base64 without newlines
+```
+
+Validation:
+
+```text
+unknown message type -> reject
+missing required field -> reject
+unsupported algorithm -> reject
+invalid base64 -> reject
+timestamp too far from local time -> warn, but do not necessarily reject in MVP
+```
+
+---
+
+# 26. Testing Requirements
+
+Use:
+
+```text
+pytest
+pytest-asyncio
+```
+
+## 26.1 Unit tests
+
+Required tests:
+
+```text
+test_frame_roundtrip
+test_frame_rejects_oversized_payload
+test_canonical_json_stability
+test_handshake_success
+test_handshake_fails_on_bad_signature
+test_session_id_matches_on_both_sides
+test_message_encrypt_decrypt
+test_message_rejects_replay_counter
+test_peer_identity_change_blocks_connection
+```
+
+## 26.2 Integration test
+
+Create an integration test that starts two nodes in-process:
+
+```text
+Alice listens on 127.0.0.1:random_port
+Bob listens on 127.0.0.1:random_port
+Bob connects to Alice
+Bob sends message
+Alice receives message
+Alice replies
+Bob receives reply
+```
+
+Acceptance:
+
+```text
+both messages delivered
+both sessions use same session_id
+plaintext is not sent over raw frame
+```
+
+---
+
+# 27. Packaging
+
+Use `pyproject.toml`.
+
+Recommended dependencies:
+
+```toml
+[project]
+name = "pqcchat"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "typer>=0.12",
+    "rich>=13.0",
+    "prompt_toolkit>=3.0",
+    "pydantic>=2.0",
+    "platformdirs>=4.0",
+    "cryptography>=42.0",
+    "aiosqlite>=0.19"
+]
+```
+
+Optional PQC dependency:
+
+```toml
+[project.optional-dependencies]
+pqc = [
+    "liboqs-python"
+]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "ruff",
+    "mypy"
+]
+```
+
+CLI entry point:
+
+```toml
+[project.scripts]
+pqcchat = "pqcchat.cli:app"
+```
+
+---
+
+# 28. Development Quality Gates
+
+Codex must implement:
+
+```text
+ruff formatting and linting
+mypy-compatible type hints where practical
+pytest unit tests
+pytest integration test
+clear README with local two-node demo
+```
+
+Expected commands:
+
+```bash
+python -m pytest
+ruff check .
+ruff format .
+mypy src
+```
+
+---
+
+# 29. README Requirements
+
+The README must include:
+
+```text
+1. Project purpose
+2. Security warning
+3. Installation
+4. Initialize identity
+5. Run two local nodes
+6. Connect remote peer
+7. Verify peer fingerprint
+8. Send messages
+9. Known limitations
+10. Development commands
+```
+
+Security warning text:
+
+```text
+This is a research prototype for hybrid post-quantum encrypted peer-to-peer messaging.
+It has not been independently audited and must not be used as the sole protection
+mechanism for high-risk production communications.
+```
+
+---
+
+# 30. Implementation Phases
+
+## Phase 1 — CLI skeleton
+
+Implement:
+
+```text
+pqcchat init
+pqcchat identity
+pqcchat node
+basic config loading
+data directory creation
+SQLite initialization
+```
+
+## Phase 2 — Frame protocol
+
+Implement:
+
+```text
+length-prefixed frames
+canonical JSON
+message validation
+ping/pong
+error frames
+```
+
+## Phase 3 — Crypto abstraction
+
+Implement:
+
+```text
+CryptoProvider interface
+cryptography-based classical operations
+OQS-based PQC operations
+fake provider for tests
+key storage encryption
+```
+
+## Phase 4 — Hybrid handshake
+
+Implement:
+
+```text
+HELLO_INIT
+HELLO_RESP
+signature verification
+X25519 shared secret
+ML-KEM encapsulation/decapsulation
+HKDF session derivation
+session ID derivation
+```
+
+## Phase 5 — Encrypted messages
+
+Implement:
+
+```text
+AES-GCM encryption
+AAD binding
+counter-based replay protection
+interactive shell send/receive
+message router
+```
+
+## Phase 6 — Peer verification and storage
+
+Implement:
+
+```text
+TOFU peer storage
+fingerprint display
+manual verification
+identity-change blocking
+message history storage
+```
+
+## Phase 7 — Integration test and packaging
+
+Implement:
+
+```text
+two-node integration test
+README demo
+pyproject packaging
+basic release instructions
+```
+
+---
+
+# 31. Acceptance Criteria
+
+The implementation is acceptable when:
+
+```text
+1. One executable command `pqcchat` exists.
+2. `pqcchat init` creates encrypted local identity material.
+3. `pqcchat node --listen HOST:PORT` starts a listener and interactive CLI.
+4. `pqcchat node --listen HOST:PORT --connect HOST:PORT` works as both server and client.
+5. Two local nodes can exchange encrypted messages.
+6. The raw network payload does not contain plaintext messages.
+7. Hybrid session derivation uses X25519 + ML-KEM-768.
+8. Identity signatures use Ed25519 + ML-DSA-65.
+9. Replayed message counters are rejected.
+10. Peer fingerprint verification is supported.
+11. Peer identity changes are blocked by default.
+12. Unit and integration tests pass.
+13. The project runs on Windows, Linux, and macOS with Python 3.11+.
+```
+
+---
+
+# 32. Explicit Non-Goals for MVP
+
+Do not implement in MVP:
+
+```text
+mobile clients
+GUI
+Matrix compatibility
+XMPP compatibility
+central relay server
+anonymous routing
+Tor integration
+large file transfer
+voice/video calls
+multi-device synchronization
+formal cryptographic audit
+```
+
+These may be future extensions.
+
+---
+
+# 33. Future Extensions
+
+After MVP:
+
+```text
+encrypted file transfer
+group chat with group epoch keys
+multi-device support
+QR-code verification
+Matrix transport adapter
+XMPP transport adapter
+PQC TLS transport profile
+sealed sender-like metadata reduction
+optional relay mode
+hardware-backed key storage
+YubiKey / smartcard support
+QKD-derived session rekeying
+```
+
+---
+
+# 34. Direct Codex Implementation Instruction
+
+Use this instruction as the final implementation directive:
+
+```text
+Implement a Python 3.11+ CLI application named pqcchat.
+
+The application must be a peer-to-peer chat node where every running instance is both a server and a client. It must listen for inbound TCP connections and optionally connect to one or more remote peers in the same process. Use asyncio for networking, Typer for CLI commands, Rich and prompt_toolkit for the interactive terminal interface, SQLite for local storage, and a clean crypto provider abstraction.
+
+Implement a hybrid post-quantum handshake using X25519 plus ML-KEM-768. Authenticate handshake messages using Ed25519 plus ML-DSA-65. Derive AES-256-GCM send and receive keys using HKDF-SHA256 over the combined classical and PQC shared secrets and the transcript hash. Encrypt all chat messages with AES-256-GCM using AAD and counter-based replay protection.
+
+Create the package structure described in the specification. Implement commands: init, identity, peers, verify, export-public, send, and node. The node command must start both the inbound listener and the interactive shell, and must also initiate outbound peer connections when --connect is provided.
+
+Use length-prefixed canonical JSON frames. Reject oversized frames, malformed messages, unsupported algorithms, invalid signatures, peer identity changes, and replayed counters. Store private keys encrypted at rest. Do not log private keys, shared secrets, session keys, passphrases, or plaintext messages.
+
+Include unit tests for frame encoding, handshake, session derivation, message encryption/decryption, replay protection, and peer identity change detection. Include an integration test where two local nodes exchange encrypted messages.
+
+Produce a README with installation instructions, a two-node local demo, security warning, and development commands.
+```
+
+---
+
+## Recommended MVP Command Demo
+
+```bash
+# Terminal 1
+pqcchat init --name Alice --data-dir ./alice
+pqcchat node --listen 127.0.0.1:7443 --data-dir ./alice
+```
+
+```bash
+# Terminal 2
+pqcchat init --name Bob --data-dir ./bob
+pqcchat node --listen 127.0.0.1:7444 --connect 127.0.0.1:7443 --data-dir ./bob
+```
+
+Inside Bob shell:
+
+```text
+/peers
+/use <alice-peer-id>
+Hello Alice, this is a hybrid PQC encrypted message.
+```
+
+Inside Alice shell:
+
+```text
+[13:44:10] Bob [unverified, PQC]: Hello Alice, this is a hybrid PQC encrypted message.
+```
+
+Final target: a **single Python CLI application** where each instance is a **PQC-secured peer node**, not merely a traditional client-server chat.
