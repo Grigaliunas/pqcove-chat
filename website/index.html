@@ -329,11 +329,39 @@
         border-color: #9de68a;
       }
 
+      .guide-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .guide-card {
+        display: grid;
+        gap: 12px;
+        align-content: start;
+        min-height: 230px;
+        padding: 22px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface-2);
+      }
+
+      .guide-card h3 {
+        margin-bottom: 0;
+        color: var(--teal);
+      }
+
+      .guide-card .actions {
+        align-self: end;
+        margin-top: 10px;
+      }
+
       .feature h3 {
         margin-bottom: 8px;
       }
 
       .feature p,
+      .guide-card p,
       .download-card p,
       .install-card p {
         color: var(--muted);
@@ -379,6 +407,7 @@
         .section-head,
         .download-panel,
         .install-grid,
+        .guide-grid,
         .features {
           grid-template-columns: 1fr;
         }
@@ -401,8 +430,9 @@
       </a>
       <nav>
         <a href="#download">Download</a>
-        <a href="#install">Install</a>
-        <a href="#license">License</a>
+        <a href="./install.html">Install</a>
+        <a href="./chat-example.html">Local Chat</a>
+        <a href="./license.html">QGPL</a>
         <a href="#security">Security</a>
       </nav>
     </header>
@@ -421,7 +451,8 @@
               <a class="button primary" href="./downloads/pqcove-chat-0.1.0.zip" download>
                 Download ZIP
               </a>
-              <a class="button secondary" href="#install">Installation</a>
+              <a class="button secondary" href="./install.html">Installation</a>
+              <a class="button secondary" href="./chat-example.html">LAN Chat Example</a>
             </div>
             <div class="meta-row" aria-label="Release metadata">
               <span><strong>Version</strong> 0.1.0</span>
@@ -458,11 +489,9 @@
                 </a>
                 <a
                   class="button secondary"
-                  href="./downloads/QGPL_v3.0_Quantum-Safe_LICENSE.txt"
-                  download
-                  rel="license"
+                  href="./license.html"
                 >
-                  Download QGPL
+                  QGPL License
                 </a>
               </div>
             </div>
@@ -474,93 +503,45 @@
         </div>
       </section>
 
-      <section id="license">
+      <section id="guides">
         <div class="wrap">
           <div class="section-head">
-            <h2>QGPL License</h2>
+            <h2>Guides</h2>
             <p>
-              PQCove Chat is released under the Quantum General Public License
-              (QGPL) v3.0 — Quantum-Safe Edition.
+              Installation, local-network chat, and license details now live on
+              focused pages.
             </p>
           </div>
-          <div class="download-panel">
-            <div class="download-card">
-              <h3>Quantum General Public License</h3>
+          <div class="guide-grid">
+            <article class="guide-card">
+              <h3>Install</h3>
               <p>
-                The application archive includes the full QGPL text as
-                <code>LICENSE</code>. The canonical license source is qgpl.org.
+                Set up the ZIP package on Windows, Linux, or macOS and verify
+                the SHA-256 checksum before installing.
               </p>
               <div class="actions">
-                <a class="button primary" href="https://qgpl.org/" rel="license">
-                  Open qgpl.org
-                </a>
-                <a
-                  class="button secondary"
-                  href="./downloads/QGPL_v3.0_Quantum-Safe_LICENSE.txt"
-                  download
-                  rel="license"
-                >
-                  Download License
-                </a>
+                <a class="button secondary" href="./install.html">Open Install</a>
               </div>
-            </div>
-            <div class="checksum">
-              <strong>License</strong>
-              <code>QGPL-3.0</code>
-              <span class="muted">
-                Quantum-safe copyleft for observation outputs and related
-                materials, with distribution metadata requirements.
-              </span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="install">
-        <div class="wrap">
-          <div class="section-head">
-            <h2>Install</h2>
-            <p>
-              PQCove Chat needs Python 3.11 or newer. Use <code>--insecure-dev-mode</code> only
-              for local demos when liboqs is not installed.
-            </p>
-          </div>
-          <div class="install-grid">
-            <article class="install-card">
-              <h3>Windows</h3>
-              <pre><code>Expand-Archive .\pqcove-chat-0.1.0.zip -DestinationPath .\pqcove-chat-0.1.0
-cd .\pqcove-chat-0.1.0\pqcove-chat-0.1.0
-
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install .
-
-pqcove --help</code></pre>
             </article>
-            <article class="install-card">
-              <h3>Linux</h3>
-              <pre><code>unzip pqcove-chat-0.1.0.zip
-cd pqcove-chat-0.1.0
-
-python3.11 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install .
-
-pqcove --help</code></pre>
+            <article class="guide-card">
+              <h3>Local Network Chat</h3>
+              <p>
+                Run one machine as the listening node and connect from another
+                IP address on the same LAN.
+              </p>
+              <div class="actions">
+                <a class="button secondary" href="./chat-example.html">Open Example</a>
+              </div>
             </article>
-            <article class="install-card">
-              <h3>macOS</h3>
-              <pre><code>unzip pqcove-chat-0.1.0.zip
-cd pqcove-chat-0.1.0
-
-python3.11 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install .
-
-pqcove --help</code></pre>
+            <article class="guide-card">
+              <h3>QGPL</h3>
+              <p>
+                Read the project license page, open the canonical source, or
+                download the QGPL text used in the package.
+              </p>
+              <div class="actions">
+                <a class="button secondary" href="./license.html" rel="license">Open QGPL</a>
+              </div>
             </article>
           </div>
         </div>

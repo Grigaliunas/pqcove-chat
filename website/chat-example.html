@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="PQCove Chat local network example showing how a listening node and connecting client exchange messages."
+    />
+    <title>Local Network Chat Example - PQCove Chat</title>
+    <link rel="stylesheet" href="./docs.css" />
+  </head>
+  <body>
+    <header class="topbar" aria-label="Primary navigation">
+      <a class="brand" href="./index.html" aria-label="PQCove Chat home">
+        <span class="brand-mark">PQ</span>
+        <span>PQCove Chat</span>
+      </a>
+      <nav>
+        <a href="./index.html">Home</a>
+        <a href="./install.html">Install</a>
+        <a href="./index.html#download">Download</a>
+        <a href="./license.html">QGPL</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="page-hero">
+        <div class="wrap">
+          <p class="eyebrow">Local network example</p>
+          <h1>Chat Between Two IP Addresses</h1>
+          <p class="lead">
+            Start Alice as the listening node on <code>192.168.1.20</code>,
+            then start Bob as the connecting client from
+            <code>192.168.1.30</code>. After the handshake, both sides can send
+            encrypted messages over the same peer session.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="./install.html">Install First</a>
+            <a class="button secondary" href="./downloads/pqcove-chat-0.1.0.zip" download>
+              Download ZIP
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Example Network</h2>
+            <p>
+              Replace these addresses with the real LAN IP addresses from your
+              two computers.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="panel">
+              <h3>Alice: listening node</h3>
+              <ul class="facts">
+                <li><strong>Machine IP</strong><span>192.168.1.20</span></li>
+                <li><strong>Listen on</strong><span>0.0.0.0:7443</span></li>
+                <li><strong>Reachable as</strong><span>192.168.1.20:7443</span></li>
+                <li><strong>Data dir</strong><span>./alice</span></li>
+              </ul>
+            </article>
+            <article class="panel">
+              <h3>Bob: connecting client</h3>
+              <ul class="facts">
+                <li><strong>Machine IP</strong><span>192.168.1.30</span></li>
+                <li><strong>Listen on</strong><span>0.0.0.0:7444</span></li>
+                <li><strong>Connects to</strong><span>192.168.1.20:7443</span></li>
+                <li><strong>Data dir</strong><span>./bob</span></li>
+              </ul>
+            </article>
+          </div>
+          <div class="note callout" style="margin-top: 18px">
+            Use <code>0.0.0.0</code> only for the local listening address. Use
+            the other machine's real LAN IP address with <code>--connect</code>.
+            Do not use <code>127.0.0.1</code> to reach a different computer.
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>1. Create Identities</h2>
+            <p>
+              Run one terminal on each machine. Each person creates a local
+              encrypted identity and chooses a passphrase.
+            </p>
+          </div>
+          <div class="command-pair">
+            <article class="step">
+              <h3>Alice terminal</h3>
+              <pre><code>pqcove init --name Alice --data-dir ./alice --insecure-dev-mode</code></pre>
+            </article>
+            <article class="step">
+              <h3>Bob terminal</h3>
+              <pre><code>pqcove init --name Bob --data-dir ./bob --insecure-dev-mode</code></pre>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>2. Start Node and Client</h2>
+            <p>
+              Alice listens first. Bob starts his node and initiates the client
+              connection to Alice's reachable address.
+            </p>
+          </div>
+          <div class="command-stack">
+            <article class="step">
+              <h3>Alice starts the listening node</h3>
+              <pre><code>pqcove node --listen 0.0.0.0:7443 --data-dir ./alice --insecure-dev-mode</code></pre>
+            </article>
+            <article class="step">
+              <h3>Bob starts the connecting client</h3>
+              <pre><code>pqcove node --listen 0.0.0.0:7444 --connect 192.168.1.20:7443 --data-dir ./bob --insecure-dev-mode</code></pre>
+            </article>
+          </div>
+          <div class="note" style="margin-top: 18px">
+            Bob is still running a PQCove node. "Client" here means Bob's node
+            initiates the outbound connection to Alice's listening address.
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>3. Pair and Verify</h2>
+            <p>
+              After connection, both peers derive the same 9-digit pairing PIN
+              in <code>XXX-XXX-XXX</code> format. Compare it out of band before
+              trusting the peer.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="step">
+              <h3>Show peer IDs</h3>
+              <pre><code>pqcove&gt; /peers</code></pre>
+            </article>
+            <article class="step">
+              <h3>Show pairing PIN</h3>
+              <pre><code>pqcove&gt; /pin &lt;peer-id&gt;</code></pre>
+            </article>
+          </div>
+          <div class="grid" style="margin-top: 18px">
+            <article class="step">
+              <h3>Verify inside the shell</h3>
+              <pre><code>pqcove&gt; /verify &lt;peer-id&gt;</code></pre>
+            </article>
+            <article class="step">
+              <h3>Verify from a terminal</h3>
+              <pre><code>pqcove verify &lt;peer-id&gt; --sas --data-dir ./alice</code></pre>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>4. Send Messages</h2>
+            <p>
+              Use <code>/use</code> to select an active peer, or send a direct
+              message with <code>/msg</code>.
+            </p>
+          </div>
+          <div class="command-pair">
+            <article class="step">
+              <h3>Bob sends to Alice</h3>
+              <pre><code>pqcove&gt; /use &lt;alice-peer-id&gt;
+pqcove&gt; Hello Alice from 192.168.1.30</code></pre>
+            </article>
+            <article class="step">
+              <h3>Alice replies to Bob</h3>
+              <pre><code>pqcove&gt; /msg &lt;bob-peer-id&gt; Hello Bob from 192.168.1.20</code></pre>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Connect Later</h2>
+            <p>
+              If both nodes are already running, either side can connect from
+              the interactive shell.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="step">
+              <h3>Alice connects to Bob</h3>
+              <pre><code>pqcove&gt; /connect 192.168.1.30:7444</code></pre>
+            </article>
+            <article class="step">
+              <h3>Bob connects to Alice</h3>
+              <pre><code>pqcove&gt; /connect 192.168.1.20:7443</code></pre>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="grid">
+            <div class="note callout">
+              <strong>Finding IP addresses:</strong>
+              use <code>ipconfig</code> on Windows,
+              <code>ip addr</code> on Linux, or
+              <code>ifconfig</code> / System Settings on macOS.
+            </div>
+            <div class="note danger">
+              <strong>Connection checklist:</strong>
+              both machines must be on the same LAN, and the firewall must
+              allow inbound TCP on the listening ports, such as
+              <code>7443</code> and <code>7444</code>.
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>© 2026 PQCove Chat</span>
+        <span>License: QGPL v3.0</span>
+        <span>
+          Author:
+          <a href="https://sarunasgrigaliunas.lt" rel="author">dr. Šarūnas Grigaliūnas</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>
