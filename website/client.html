@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="PQCove Chat irssi-style Python CLI client with fast autocomplete, help chat, and themes."
+      content="PQCove Chat cove-style Python CLI client with fast autocomplete, help chat, and themes."
     />
     <title>PQCove Client</title>
     <link rel="stylesheet" href="./docs.css" />
@@ -28,14 +28,15 @@
       <section class="page-hero">
         <div class="wrap">
           <p class="eyebrow">Client</p>
-          <h1>Irssi-Style CLI</h1>
+          <h1>Cove-Style CLI</h1>
           <p class="lead">
-            PQCove 0.2.0 adds a faster, friendlier Python terminal client with
+            PQCove 0.2.1 adds a faster, friendlier Python terminal client with
             slash commands, TAB autocomplete, a bottom status bar, a chat-style
-            help walkthrough, and configurable themes.
+            help walkthrough, PQCove ASCII art on launch, the /lazy quick
+            connection flow, and configurable themes.
           </p>
           <div class="actions">
-            <a class="button primary" href="./downloads/pqcove-chat-0.2.0.zip" download>
+            <a class="button primary" href="./downloads/pqcove-chat-0.2.1.zip" download>
               Download ZIP
             </a>
             <a class="button secondary" href="./chat-example.html">Two-IP Example</a>
@@ -79,7 +80,8 @@ pqcove client --listen 0.0.0.0:7444 --connect 192.168.1.20:7443 --data-dir ./bob
           <div class="grid">
             <article class="panel">
               <h3>Core commands</h3>
-              <pre><code>/help
+<pre><code>/help
+/lazy
 /connect &lt;host:port&gt;
 /peers
 /use &lt;peer-id&gt;
@@ -100,6 +102,40 @@ pqcove client --listen 0.0.0.0:7444 --connect 192.168.1.20:7443 --data-dir ./bob
                 <code>192.168.1.30</code>.
               </p>
             </article>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Lazy Connect</h2>
+            <p>
+              <code>/lazy</code> is the quick local-network connection path for
+              Alice and Bob.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="step">
+              <h3>What it asks</h3>
+              <pre><code>/lazy
+Are you Alice or Bob?
+What is your IP?
+Are you a Node or a Client?</code></pre>
+            </article>
+            <article class="step">
+              <h3>What it does</h3>
+              <pre><code>Node   -> port 7443
+Client -> port 7444
+Client connects to Node
+PIN is shown and verified
+/use is applied to the other peer</code></pre>
+            </article>
+          </div>
+          <div class="note callout" style="margin-top: 18px">
+            PQCove immediately checks the default network interface and
+            suggests the local IP address. After the pairing PIN is confirmed,
+            the other party is selected so you can type a message immediately.
           </div>
         </div>
       </section>

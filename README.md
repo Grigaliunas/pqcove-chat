@@ -42,13 +42,15 @@ Without `--insecure-dev-mode`, initialization requires a working OQS backend.
 Private identity keys are encrypted with a passphrase using scrypt and
 AES-256-GCM.
 
-## Run the irssi-style client
+## Run the cove-style client
 
 The friendly client keeps the existing peer-to-peer node behavior but adds a
-faster irssi-style terminal interface:
+faster cove-style terminal interface:
 
+- PQCove ASCII art on launch
 - slash commands, such as `/connect`, `/peers`, `/use`, `/msg`, and `/pin`
 - TAB completion for commands and peer IDs
+- `/lazy` quick connection for Alice/Bob on a local network
 - a bottom status bar with active peer, listener, connection count, and crypto mode
 - built-in `PQCove`, `Dark`, and `Light` themes
 - custom theme files in TOML
@@ -71,7 +73,7 @@ the same interactive client unless `--no-shell` is passed.
 
 ## Connect remote peer
 
-Inside a running node:
+Inside a running client:
 
 ```text
 /connect 192.168.1.20:7443
@@ -85,6 +87,20 @@ pqcove client --listen 0.0.0.0:7443 --connect 192.168.1.20:7443 --connect 192.16
 
 Inside the client, `/help` opens a chat-style two-IP walkthrough using Alice at
 `192.168.1.20` and Bob at `192.168.1.30`.
+
+## Lazy quick connection
+
+`/lazy` is the fastest local-network setup path. It asks whether you are Alice
+or Bob, suggests the IP from the default network interface, asks whether this
+client is a Node or a Client, then uses the standard ports:
+
+- Node: `7443`
+- Client: `7444`
+
+A Client always connects to a Node. After the connection is established,
+`/lazy` shows the 9-digit pairing PIN, asks you to confirm it, marks the peer
+verified when you type `YES`, and selects the other party with `/use` behavior
+so messages can be sent immediately.
 
 ## Pairing PIN
 

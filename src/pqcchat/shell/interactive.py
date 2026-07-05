@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal, cast
 
 from prompt_toolkit import HTML, PromptSession
 from prompt_toolkit.completion import Completer, Completion
@@ -17,7 +18,8 @@ from rich.markup import escape
 
 from pqcchat.config import parse_host_port
 from pqcchat.network.dialer import connect_once
-from pqcchat.network.peer_manager import PeerManager
+from pqcchat.network.local_address import suggest_local_ip
+from pqcchat.network.peer_manager import PeerConnection, PeerManager
 from pqcchat.shell.commands import parse_command
 from pqcchat.shell.rendering import (
     render_error,
@@ -40,10 +42,19 @@ class CommandSpec:
     peer_arg: bool = False
 
 
+Party = Literal["alice", "bob"]
+LazyRole = Literal["node", "client"]
+
+
+NODE_PORT = 7443
+CLIENT_PORT = 7444
+
+
 COMMANDS: dict[str, CommandSpec] = {
     "help": CommandSpec("help", "/help [commands|chat|themes]", "Show help."),
     "connect": CommandSpec("connect", "/connect <host:port>", "Connect to another node."),
     "peers": CommandSpec("peers", "/peers", "List known peers."),
+    "lazy": CommandSpec("lazy", "/lazy", "Quick connect wizard for Alice/Bob."),
     "use": CommandSpec("use", "/use <peer-id>", "Select the active chat peer.", peer_arg=True),
     "msg": CommandSpec(
         "msg", "/msg <peer-id> <message>", "Send a message to a peer.", peer_arg=True
@@ -69,6 +80,16 @@ COMMANDS: dict[str, CommandSpec] = {
     "quit": CommandSpec("quit", "/quit", "Exit the client."),
     "exit": CommandSpec("exit", "/exit", "Exit the client."),
 }
+
+
+PQCOVE_ART = r"""
+ ____   ___   ____                 
+|  _ \ / _ \ / ___|_____   _____   
+| |_) | | | | |   / _ \ \ / / _ \  
+|  __/| |_| | |__| (_) \ V /  __/  
+|_|    \__\_\\____\___/ \_/ \___|  
+        drawn by PQCove
+"""
 
 
 class PqcoveCompleter(Completer):
@@ -150,6 +171,7 @@ async def run_interactive_shell(
             render_incoming(console, message)
 
     render_task = asyncio.create_task(render_loop())
+    console.print(f"[pqc_system]{PQCOVE_ART}[/pqc_system]")
     render_notice(console, "PQCove client ready. Type /help or press TAB after / for commands.")
     render_status(console, manager, listen_address)
     try:
@@ -175,6 +197,16 @@ async def run_interactive_shell(
                         break
                     if command.name == "help":
                         _render_help(console, command.args)
+                    elif command.name == "lazy":
+                        selected_peer = await _run_lazy_wizard(
+                            session,
+                            console,
+                            manager,
+                            listen_address=listen_address,
+                            connect_timeout=connect_timeout,
+                        )
+                        if selected_peer is not None:
+                            active_peer = selected_peer
                     elif command.name == "connect":
                         host, port = parse_host_port(command.args[0])
                         connection = await connect_once(
@@ -289,6 +321,217 @@ def _toolbar(
     )
 
 
+async def _run_lazy_wizard(
+    session: PromptSession[str],
+    console: object,
+    manager: PeerManager,
+    *,
+    listen_address: tuple[str, int] | None,
+    connect_timeout: float,
+) -> str | None:
+    assert hasattr(console, "print")
+    suggested_ip = suggest_local_ip()
+    console.print("[pqc_system]Lazy quick connection[/pqc_system]")
+    console.print(
+        "[pqc_text]Lazy asks who you are, chooses the standard PQCove port, "
+        "connects a client to a node, verifies the pairing PIN, and selects the peer.[/pqc_text]"
+    )
+    party = await _prompt_choice(
+        session,
+        f"Are you Alice or Bob? Your detected IP is {suggested_ip}. [Alice/Bob]: ",
+        {"alice", "bob"},
+    )
+    if party is None:
+        console.print("[pqc_warning]Lazy cancelled.[/pqc_warning]")
+        return None
+    my_ip = await _prompt_default(session, f"What is your IP? [{suggested_ip}]: ", suggested_ip)
+    role = await _prompt_choice(
+        session,
+        "Are you a Node or a Client? [Node/Client]: ",
+        {"node", "client"},
+    )
+    if role is None:
+        console.print("[pqc_warning]Lazy cancelled.[/pqc_warning]")
+        return None
+    expected_port = lazy_role_port(role)
+    _render_lazy_listener_note(console, listen_address, my_ip=my_ip, expected_port=expected_port)
+    other_name = lazy_counterparty_name(party)
+    if role == "node":
+        console.print(
+            f"[pqc_system]Node mode:[/pqc_system] waiting for {other_name} to connect to "
+            f"[pqc_nick]{my_ip}:{NODE_PORT}[/pqc_nick]."
+        )
+        connection = await _wait_for_lazy_peer(
+            console,
+            manager,
+            expected_display_name=other_name,
+            timeout_seconds=120,
+        )
+    else:
+        node_ip = await _prompt_default(
+            session,
+            f"What is the Node IP for {other_name}? [{suggested_ip}]: ",
+            suggested_ip,
+        )
+        console.print(
+            f"[pqc_system]Client mode:[/pqc_system] connecting to Node "
+            f"[pqc_nick]{node_ip}:{NODE_PORT}[/pqc_nick]."
+        )
+        connection = await _connect_lazy_peer(
+            console,
+            manager,
+            node_ip,
+            connect_timeout=connect_timeout,
+        )
+    if connection is None:
+        console.print("[pqc_error]Lazy could not establish a peer session.[/pqc_error]")
+        return None
+    pin = connection.session.pairing_pin
+    console.print(f"[pqc_system]Pairing PIN:[/pqc_system] [pqc_pin]{pin}[/pqc_pin]")
+    answer = await session.prompt_async("Do both sides show the same PIN? Type YES to verify: ")
+    if answer == "YES":
+        manager.database.mark_peer_verified(connection.peer_id)
+        console.print("[pqc_success]Peer marked as verified.[/pqc_success]")
+    else:
+        console.print(
+            "[pqc_warning]Peer not marked verified. You can run /verify later.[/pqc_warning]"
+        )
+    console.print(
+        f"[pqc_system]Lazy selected {escape(connection.session.peer_display_name)}:[/pqc_system] "
+        f"[pqc_nick]{connection.peer_id}[/pqc_nick]"
+    )
+    console.print("[pqc_text]You can type a message immediately.[/pqc_text]")
+    return connection.peer_id
+
+
+def lazy_counterparty_name(party: str) -> str:
+    return "Bob" if party.casefold() == "alice" else "Alice"
+
+
+def lazy_role_port(role: str) -> int:
+    return CLIENT_PORT if role.casefold() == "client" else NODE_PORT
+
+
+def _render_lazy_listener_note(
+    console: object,
+    listen_address: tuple[str, int] | None,
+    *,
+    my_ip: str,
+    expected_port: int,
+) -> None:
+    assert hasattr(console, "print")
+    if listen_address is None:
+        console.print(
+            f"[pqc_warning]Lazy expected local listener {my_ip}:{expected_port}, "
+            "but this client is not listening.[/pqc_warning]"
+        )
+        return
+    actual_host, actual_port = listen_address
+    if actual_port == expected_port:
+        console.print(
+            f"[pqc_success]Local listener matches Lazy role:[/pqc_success] "
+            f"{actual_host}:{actual_port}"
+        )
+        return
+    console.print(
+        f"[pqc_warning]Lazy expected local port {expected_port}, but this client is "
+        f"listening on {actual_host}:{actual_port}. Restart with "
+        f"--listen 0.0.0.0:{expected_port} if the other side cannot reach you.[/pqc_warning]"
+    )
+
+
+async def _connect_lazy_peer(
+    console: object,
+    manager: PeerManager,
+    node_ip: str,
+    *,
+    connect_timeout: float,
+) -> PeerConnection | None:
+    assert hasattr(console, "print")
+    existing = _first_connection(manager)
+    if existing is not None:
+        console.print("[pqc_system]Using existing peer connection.[/pqc_system]")
+        return existing
+    connection = cast(
+        PeerConnection | None,
+        await connect_once(
+            manager,
+            node_ip,
+            NODE_PORT,
+            connect_timeout=connect_timeout,
+        ),
+    )
+    if connection is None:
+        return _first_connection(manager)
+    return connection
+
+
+async def _wait_for_lazy_peer(
+    console: object,
+    manager: PeerManager,
+    *,
+    expected_display_name: str,
+    timeout_seconds: float,
+) -> PeerConnection | None:
+    assert hasattr(console, "print")
+    existing = _find_connection_by_display_name(
+        manager,
+        expected_display_name,
+    ) or _first_connection(manager)
+    if existing is not None:
+        console.print("[pqc_system]Using existing peer connection.[/pqc_system]")
+        return existing
+    deadline = asyncio.get_running_loop().time() + timeout_seconds
+    while asyncio.get_running_loop().time() < deadline:
+        connection = _find_connection_by_display_name(
+            manager,
+            expected_display_name,
+        ) or _first_connection(manager)
+        if connection is not None:
+            return connection
+        await asyncio.sleep(0.25)
+    console.print("[pqc_warning]Timed out waiting for a client connection.[/pqc_warning]")
+    return None
+
+
+def _find_connection_by_display_name(
+    manager: PeerManager,
+    expected_display_name: str,
+) -> PeerConnection | None:
+    expected = expected_display_name.casefold()
+    for connection in manager.connected_peers():
+        if connection.session.peer_display_name.casefold() == expected:
+            return connection
+    return None
+
+
+def _first_connection(manager: PeerManager) -> PeerConnection | None:
+    connections = manager.connected_peers()
+    return connections[0] if connections else None
+
+
+async def _prompt_choice(
+    session: PromptSession[str],
+    prompt: str,
+    choices: set[str],
+) -> str | None:
+    while True:
+        value = (await session.prompt_async(prompt)).strip().casefold()
+        if value in {"cancel", "quit", "exit"}:
+            return None
+        if value in choices:
+            return value
+        aliases = {"a": "alice", "b": "bob", "n": "node", "c": "client"}
+        alias = aliases.get(value)
+        if alias in choices:
+            return alias
+
+
+async def _prompt_default(session: PromptSession[str], prompt: str, default: str) -> str:
+    value = (await session.prompt_async(prompt)).strip()
+    return value or default
+
+
 def _render_help(console: object, args: list[str]) -> None:
     topic = args[0].casefold() if args else "chat"
     if topic == "commands":
@@ -328,6 +571,7 @@ def _render_chat_help(console: object) -> None:
             "Bob@192.168.1.30",
             "pqcove client --listen 0.0.0.0:7444 --connect 192.168.1.20:7443 --data-dir ./bob",
         ),
+        ("Either side", "/lazy"),
         ("Bob", "/peers"),
         ("Bob", "/pin <alice-peer-id>"),
         ("Alice", "/pin <bob-peer-id>"),

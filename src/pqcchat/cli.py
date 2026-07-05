@@ -219,7 +219,7 @@ def client_command(
     theme_file: Path | None = typer.Option(None, "--theme-file", help="Load a custom theme TOML."),
     debug: bool = typer.Option(False, "--debug"),
 ) -> None:
-    """Start the irssi-style interactive PQCove client."""
+    """Start the cove-style interactive PQCove client."""
     asyncio.run(
         _node_async(
             listen,
