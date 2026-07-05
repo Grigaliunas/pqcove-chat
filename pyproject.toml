@@ -8,8 +8,9 @@ version = "0.1.0"
 description = "PQCove Chat: hybrid post-quantum peer-to-peer encrypted CLI chat prototype"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
-authors = [{ name = "PQCove contributors" }]
+license = { text = "QGPL-3.0" }
+license-files = ["LICENSE"]
+authors = [{ name = "dr. Šarūnas Grigaliūnas" }]
 dependencies = [
     "typer>=0.12",
     "rich>=13.0",

@@ -339,6 +339,10 @@
         color: var(--muted);
       }
 
+      .muted {
+        color: var(--muted);
+      }
+
       footer {
         padding: 34px 32px;
         color: var(--muted);
@@ -398,6 +402,7 @@
       <nav>
         <a href="#download">Download</a>
         <a href="#install">Install</a>
+        <a href="#license">License</a>
         <a href="#security">Security</a>
       </nav>
     </header>
@@ -421,6 +426,7 @@
             <div class="meta-row" aria-label="Release metadata">
               <span><strong>Version</strong> 0.1.0</span>
               <span><strong>Protocol</strong> pqcove/1.0</span>
+              <span><strong>License</strong> QGPL v3.0</span>
               <span><strong>Author</strong> dr. Šarūnas Grigaliūnas</span>
             </div>
           </div>
@@ -450,11 +456,61 @@
                 <a class="button secondary" href="./downloads/pqcove-chat-0.1.0.zip.sha256" download>
                   Download Hash
                 </a>
+                <a
+                  class="button secondary"
+                  href="./downloads/QGPL_v3.0_Quantum-Safe_LICENSE.txt"
+                  download
+                  rel="license"
+                >
+                  Download QGPL
+                </a>
               </div>
             </div>
             <div class="checksum">
               <strong>SHA-256</strong>
-              <code class="hash">b503bdff8da7168a0598a34d41e27826bedb07827cf7c4dfaeab73db3afd01b5</code>
+              <code class="hash">47bf3d6b5e2f08bd8583861f8c691bea6989391e4674fcec5e32643eb3d38103</code>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="license">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>QGPL License</h2>
+            <p>
+              PQCove Chat is released under the Quantum General Public License
+              (QGPL) v3.0 — Quantum-Safe Edition.
+            </p>
+          </div>
+          <div class="download-panel">
+            <div class="download-card">
+              <h3>Quantum General Public License</h3>
+              <p>
+                The application archive includes the full QGPL text as
+                <code>LICENSE</code>. The canonical license source is qgpl.org.
+              </p>
+              <div class="actions">
+                <a class="button primary" href="https://qgpl.org/" rel="license">
+                  Open qgpl.org
+                </a>
+                <a
+                  class="button secondary"
+                  href="./downloads/QGPL_v3.0_Quantum-Safe_LICENSE.txt"
+                  download
+                  rel="license"
+                >
+                  Download License
+                </a>
+              </div>
+            </div>
+            <div class="checksum">
+              <strong>License</strong>
+              <code>QGPL-3.0</code>
+              <span class="muted">
+                Quantum-safe copyleft for observation outputs and related
+                materials, with distribution metadata requirements.
+              </span>
             </div>
           </div>
         </div>
@@ -544,6 +600,7 @@ pqcove --help</code></pre>
     <footer>
       <div class="wrap">
         <span>© 2026 PQCove Chat</span>
+        <span>License: QGPL v3.0</span>
         <span>
           Author:
           <a href="https://sarunasgrigaliunas.lt" rel="author">dr. Šarūnas Grigaliūnas</a>

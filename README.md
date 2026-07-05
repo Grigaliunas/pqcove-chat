@@ -128,6 +128,12 @@ pqcove send <peer-id> "Hello" --data-dir ./bob --insecure-dev-mode
 - There is no relay, NAT traversal, group chat, file transfer, or multi-device sync.
 - Plaintext history is disabled by default.
 
+## License
+
+PQCove Chat is released under the Quantum General Public License (QGPL) v3.0 —
+Quantum-Safe Edition. The canonical license source is available at
+<https://qgpl.org/>.
+
 ## Development commands
 
 ```bash
