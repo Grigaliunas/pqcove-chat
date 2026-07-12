@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="PQCove Chat for Android testing build, screenshots, security status, and APK download." />
+    <title>PQCove Chat for Android</title>
+    <link rel="icon" type="image/png" href="./assets/pqcove-android-icon.png" />
+    <link rel="stylesheet" href="./docs.css" />
+  </head>
+  <body>
+    <header class="topbar" aria-label="Primary navigation">
+      <a class="brand" href="./index.html" aria-label="PQCove Chat home"><span class="brand-mark">PQ</span><span>PQCove Chat</span></a>
+      <nav><a href="./index.html">Home</a><a href="./download.html">Download</a><a href="./install.html">Install</a><a href="./client.html">Client</a><a href="./license.html">QGPL</a></nav>
+    </header>
+    <main>
+      <section class="page-hero">
+        <div class="wrap">
+          <span class="testing-badge">Testing phase · Debug build</span>
+          <p class="eyebrow">Native Android preview</p>
+          <h1>PQCove Chat for Android</h1>
+          <p class="lead">A Kotlin and Jetpack Compose peer-to-peer chat application currently available for interface and device testing. It is not a production release.</p>
+          <div class="actions"><a class="button primary" href="./downloads/pqcove-chat-android-1.0.0-testing.apk" download>Download testing APK</a><a class="button secondary" href="./downloads/pqcove-chat-android-1.0.0-testing.apk.sha256" download>SHA-256</a><a class="button secondary" href="./download.html">All downloads</a></div>
+        </div>
+      </section>
+      <section>
+        <div class="wrap">
+          <div class="section-head"><h2>Testing status</h2><p>The build is suitable for UI evaluation and emulator or test-device experiments only.</p></div>
+          <div class="grid">
+            <article class="panel"><h3>Ready to evaluate</h3><p class="muted">English chat UI, lazy Alice/Bob demo, Wi-Fi endpoint controls, Bluetooth Classic screens, protocol primitives, Android Keystore envelopes, and a launcher icon.</p></article>
+            <article class="note danger"><strong>Not production-ready:</strong> the complete dual-signed handshake, encrypted persistence, Python interoperability suite, release signing, and independent security review remain release blockers.</article>
+          </div>
+        </div>
+      </section>
+      <section>
+        <div class="wrap">
+          <div class="section-head"><h2>Application screenshots</h2><p>Captured from the Android 37 Pixel 10 Pro emulator.</p></div>
+          <div class="screenshot-grid">
+            <figure class="app-shot"><img src="./assets/android/pqcove-android-chats.png" alt="PQCove Android chats list showing Alice and Bob" /><figcaption>Chats — verified-peer status and local Alice/Bob demo.</figcaption></figure>
+            <figure class="app-shot"><img src="./assets/android/pqcove-android-conversation.png" alt="PQCove Android conversation screen with Bob" /><figcaption>Conversation — message bubbles, session PIN, and verified state.</figcaption></figure>
+            <figure class="app-shot"><img src="./assets/android/pqcove-android-connect.png" alt="PQCove Android Wi-Fi and Bluetooth connection screen" /><figcaption>Connect — Wi-Fi addresses, manual endpoint, and RFCOMM controls.</figcaption></figure>
+          </div>
+        </div>
+      </section>
+      <section><div class="wrap"><div class="release-card"><div><h3>Android 1.0.0 testing APK</h3><p class="muted">Debug-signed package, approximately 67 MB. Minimum Android 10 (API 29).</p><div class="actions"><a class="button primary" href="./downloads/pqcove-chat-android-1.0.0-testing.apk" download>Download APK</a><a class="button secondary" href="./downloads/pqcove-chat-android-1.0.0-testing.apk.sha256" download>Download hash</a></div></div><div><strong>SHA-256</strong><code class="hash">e88ee219d5ceed66eae797c35eb2209dd18be146ba4da7b3864fec0454170811</code></div></div></div></section>
+    </main>
+    <footer><div class="wrap"><span>© 2026 PQCove Chat</span><span>License: QGPL v3.0</span><span>Author: <a href="https://sarunasgrigaliunas.lt" rel="author">dr. Šarūnas Grigaliūnas</a></span></div></footer>
+  </body>
+</html>
