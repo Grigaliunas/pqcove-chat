@@ -5,9 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="PQCove Chat is a Python CLI peer-to-peer messenger with hybrid post-quantum encryption."
+      content="PQCove Chat is a peer-to-peer messenger with hybrid post-quantum encryption. Download the Python package or preview the Android testing build."
     />
     <title>PQCove Chat</title>
+    <link rel="icon" type="image/png" href="./assets/pqcove-android-icon.png" />
     <style>
       :root {
         color-scheme: dark;
@@ -371,6 +372,87 @@
         color: var(--muted);
       }
 
+      .android-testing {
+        background:
+          radial-gradient(circle at 82% 8%, rgb(98 215 203 / 12%), transparent 34%),
+          #0a1418;
+      }
+
+      .testing-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        width: fit-content;
+        margin-bottom: 14px;
+        padding: 7px 11px;
+        border: 1px solid rgb(240 201 106 / 48%);
+        border-radius: 999px;
+        background: rgb(240 201 106 / 10%);
+        color: var(--gold);
+        font-size: 0.8rem;
+        font-weight: 780;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .android-release {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(280px, 0.72fr);
+        gap: 18px;
+        margin-bottom: 34px;
+      }
+
+      .android-copy,
+      .android-package {
+        padding: 24px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: rgb(255 255 255 / 4%);
+      }
+
+      .android-copy h3,
+      .android-package h3 {
+        color: var(--teal);
+      }
+
+      .android-copy p,
+      .android-package p {
+        color: var(--muted);
+      }
+
+      .android-package .hash {
+        display: block;
+        margin-top: 8px;
+      }
+
+      .screenshot-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .app-shot {
+        margin: 0;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: #020707;
+      }
+
+      .app-shot img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1280 / 2856;
+        object-fit: cover;
+      }
+
+      .app-shot figcaption {
+        padding: 13px 15px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
       footer {
         padding: 34px 32px;
         color: var(--muted);
@@ -406,6 +488,8 @@
 
         .section-head,
         .download-panel,
+        .android-release,
+        .screenshot-grid,
         .install-grid,
         .guide-grid,
         .features {
@@ -430,6 +514,7 @@
       </a>
       <nav>
         <a href="#download">Download</a>
+        <a href="#android">Android testing</a>
         <a href="./install.html">Install</a>
         <a href="./client.html">Client</a>
         <a href="./chat-example.html">Local Chat</a>
@@ -445,9 +530,8 @@
             <p class="eyebrow">Private chat for the post-quantum era</p>
             <h1>PQCove Chat</h1>
             <p class="lead">
-              A Python CLI peer-to-peer messenger with a fast cove-style
-              client, themed terminal UI, and hybrid X25519 plus ML-KEM session
-              handshake.
+              A peer-to-peer messenger with a Python CLI and a new Android
+              testing build, using a hybrid X25519 plus ML-KEM session handshake.
             </p>
             <div class="actions">
               <a class="button primary" href="./downloads/pqcove-chat-0.2.1.zip" download>
@@ -456,6 +540,7 @@
               <a class="button secondary" href="./install.html">Installation</a>
               <a class="button secondary" href="./client.html">Client Guide</a>
               <a class="button secondary" href="./chat-example.html">LAN Chat Example</a>
+              <a class="button secondary" href="#android">Android Preview</a>
             </div>
             <div class="meta-row" aria-label="Release metadata">
               <span><strong>Version</strong> 0.2.1</span>
@@ -502,6 +587,68 @@
               <strong>SHA-256</strong>
               <code class="hash">3b5e2e3e75dc0b88c2853913ff3707d9decd3036928d93259829dfba3a024037</code>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="android" class="android-testing">
+        <div class="wrap">
+          <div class="section-head">
+            <div>
+              <span class="testing-badge">Testing phase · Debug build</span>
+              <h2>PQCove Chat for Android</h2>
+            </div>
+            <p>
+              The Android application is available for interface and device testing.
+              It is not a production release and must not be used for sensitive or
+              real-world communications.
+            </p>
+          </div>
+
+          <div class="android-release">
+            <article class="android-copy">
+              <h3>What is ready to test</h3>
+              <p>
+                The native Kotlin and Jetpack Compose build includes an English chat UI,
+                local Alice and Bob demonstration, Wi-Fi endpoint controls, Bluetooth
+                Classic screens, protocol primitives, Android Keystore envelopes, and
+                the PQCove launcher icon.
+              </p>
+              <p>
+                The complete dual-signed post-quantum handshake, encrypted persistence,
+                Python interoperability suite, release signing, and independent security
+                review are still release blockers.
+              </p>
+            </article>
+            <aside class="android-package" aria-label="Android testing package">
+              <h3>Android 1.0.0 testing APK</h3>
+              <p>Minimum Android 10 (API 29). Debug-signed package, approximately 67 MB.</p>
+              <div class="actions">
+                <a class="button primary" href="./downloads/pqcove-chat-android-1.0.0-testing.apk" download>
+                  Download APK
+                </a>
+                <a class="button secondary" href="./downloads/pqcove-chat-android-1.0.0-testing.apk.sha256" download>
+                  Download SHA-256
+                </a>
+              </div>
+              <strong>SHA-256</strong>
+              <code class="hash">e88ee219d5ceed66eae797c35eb2209dd18be146ba4da7b3864fec0454170811</code>
+            </aside>
+          </div>
+
+          <div class="screenshot-grid" aria-label="Android application screenshots">
+            <figure class="app-shot">
+              <img src="./assets/android/pqcove-android-chats.png" alt="PQCove Android chats list showing Alice and Bob" loading="lazy" />
+              <figcaption>Chats — verified-peer status and local Alice/Bob demo.</figcaption>
+            </figure>
+            <figure class="app-shot">
+              <img src="./assets/android/pqcove-android-conversation.png" alt="PQCove Android encrypted conversation screen with Bob" loading="lazy" />
+              <figcaption>Conversation — message bubbles, session PIN, and verified state.</figcaption>
+            </figure>
+            <figure class="app-shot">
+              <img src="./assets/android/pqcove-android-connect.png" alt="PQCove Android Wi-Fi and Bluetooth connection screen" loading="lazy" />
+              <figcaption>Connect — Wi-Fi addresses, manual endpoint, and RFCOMM controls.</figcaption>
+            </figure>
           </div>
         </div>
       </section>

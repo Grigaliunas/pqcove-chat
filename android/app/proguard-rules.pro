@@ -1,0 +1,2 @@
+-keep class org.bouncycastle.pqc.** { *; }
+-dontwarn org.bouncycastle.**
