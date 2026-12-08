@@ -277,9 +277,10 @@ class PeerManager:
                     await write_frame(connection.writer, frame)
                     # drain() also returns, without an error, when the
                     # connection is dropped while it waits, and the bytes still
-                    # buffered are then discarded. Such a frame was not sent.
+                    # buffered are then discarded. Such a frame may never have
+                    # left, so it is not reported as sent.
                     if connection.writer.is_closing():
-                        raise ConnectionError("connection closed before the frame was sent")
+                        raise ConnectionError("connection closed while the frame was being sent")
                     return frame
         except TimeoutError:
             LOGGER.warning("Peer is not reading; dropping: peer_id=%s", connection.peer_id)
