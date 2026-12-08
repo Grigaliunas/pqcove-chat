@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import csv
 import json
 import os
 import stat
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -151,6 +155,96 @@ def test_database_is_owner_only(tmp_path) -> None:
     database.path.chmod(0o644)
     Database(shared)
     assert stat.S_IMODE(database.path.stat().st_mode) == 0o600
+
+
+SYSTEM_SID = "S-1-5-18"
+ADMINISTRATORS_SID = "S-1-5-32-544"
+EVERYONE_SID = "S-1-1-0"
+FULL_CONTROL = 0x1F01FF
+
+AccessList = tuple[bool, set[tuple[str, str, bool, int]]]
+
+
+def _windows_access(path: Path) -> AccessList:
+    """Read an access control list with PowerShell, not with the code under test.
+
+    Returns whether inheritance is switched off, and one tuple per entry:
+    account identifier, Allow or Deny, inherited or not, and the rights.
+    """
+    script = (
+        "$ErrorActionPreference = 'Stop'; "
+        "$acl = Get-Acl -LiteralPath $env:PQCOVE_TEST_PATH; "
+        "'protected=' + $acl.AreAccessRulesProtected; "
+        "foreach ($rule in $acl.Access) { "
+        "$sid = $rule.IdentityReference.Translate("
+        "[System.Security.Principal.SecurityIdentifier]).Value; "
+        "'rule=' + $sid + '|' + $rule.AccessControlType + '|' + $rule.IsInherited + '|' + "
+        "[int]$rule.FileSystemRights }"
+    )
+    # Windows PowerShell cannot load its own modules when it inherits the
+    # module path of the newer PowerShell that may have started the tests.
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    env["PQCOVE_TEST_PATH"] = str(path)
+    output = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    protected = None
+    rules = set()
+    for line in output.splitlines():
+        key, _, value = line.strip().partition("=")
+        if key == "protected":
+            protected = value == "True"
+        elif key == "rule":
+            sid, kind, inherited, rights = value.split("|")
+            rules.add((sid, kind, inherited == "True", int(rights)))
+    assert protected is not None, output
+    return protected, rules
+
+
+def _windows_user_sid() -> str:
+    output = subprocess.run(
+        ["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, text=True, check=True
+    ).stdout
+    return next(csv.reader([output.strip()]))[1]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows access control lists")
+def test_database_is_owner_only_on_windows(tmp_path) -> None:
+    owner_only = (
+        True,
+        {
+            (sid, "Allow", False, FULL_CONTROL)
+            for sid in (_windows_user_sid(), SYSTEM_SID, ADMINISTRATORS_SID)
+        },
+    )
+
+    fresh = tmp_path / "fresh"
+    database = Database(fresh)
+    assert _windows_access(database.path) == owner_only
+    assert _windows_access(fresh) == owner_only
+
+    # A directory that already existed is the user's; only the file is tightened.
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    before = _windows_access(shared)
+    assert not before[0]
+    database = Database(shared)
+    assert _windows_access(database.path) == owner_only
+    assert _windows_access(shared) == before
+
+    # An existing database that other accounts may read is corrected on open.
+    subprocess.run(
+        ["icacls", str(database.path), "/grant", f"*{EVERYONE_SID}:(R)"],
+        capture_output=True,
+        check=True,
+    )
+    assert EVERYONE_SID in {rule[0] for rule in _windows_access(database.path)[1]}
+    Database(shared)
+    assert _windows_access(database.path) == owner_only
 
 
 def test_short_passphrases_are_refused_for_new_identities(

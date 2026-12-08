@@ -4,6 +4,7 @@ import contextlib
 import os
 import secrets
 import sqlite3
+import sys
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from pqcchat.crypto.storage_crypto import (
 from pqcchat.protocol.errors import PeerBlockedError
 from pqcchat.storage.migrations import SCHEMA_SQL
 from pqcchat.storage.models import LocalIdentityRecord, MessageRecord, PeerRecord
+from pqcchat.storage.windows_acl import restrict_to_owner
 from pqcchat.utils.time import utcnow_iso
 
 
@@ -44,15 +46,20 @@ class Database:
 
         The database is always made owner-only. The directory is tightened
         only when this run created it, because ``--data-dir`` may point at a
-        folder the user shares on purpose. Windows has no POSIX modes; there
-        the profile directory's ACL already limits access.
+        folder the user shares on purpose. POSIX systems get file modes.
+        Windows gets an access control list for the current user, SYSTEM and
+        Administrators, because a data directory outside the user profile
+        inherits whatever its parent folder allows.
         """
-        if os.name != "posix":
-            return
         with contextlib.suppress(OSError):
-            if created_dir:
-                self.data_dir.chmod(0o700)
-            self.path.chmod(0o600)
+            if sys.platform == "win32":
+                if created_dir:
+                    restrict_to_owner(self.data_dir, directory=True)
+                restrict_to_owner(self.path)
+            elif os.name == "posix":
+                if created_dir:
+                    self.data_dir.chmod(0o700)
+                self.path.chmod(0o600)
 
     def connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path)
