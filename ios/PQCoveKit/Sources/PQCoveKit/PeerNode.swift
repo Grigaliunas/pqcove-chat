@@ -112,6 +112,9 @@ public actor PeerNode {
     private var browser: NWBrowser?
     private var discovered: [String: NWEndpoint] = [:]
     private let networkQueue = DispatchQueue(label: "org.pqcove.node")
+    /// Set by `shutdown()`. A handshake that was under way at that moment must
+    /// not turn into a session afterwards.
+    private var isShutDown = false
 
     public init(identity: LocalIdentity, trust: any PeerTrustStore, config: NodeConfig = NodeConfig()) {
         self.identity = identity
@@ -149,6 +152,7 @@ public actor PeerNode {
         advertiseAs serviceName: String? = nil,
         loopbackOnly: Bool = false
     ) throws {
+        guard !isShutDown else { throw PQCoveError.connection("this node has been shut down") }
         stopListening()
         let parameters = FrameChannel.tcpParameters
         parameters.allowLocalEndpointReuse = true
@@ -210,7 +214,7 @@ public actor PeerNode {
     private func accept(_ channel: FrameChannel) async {
         // Anyone who can reach the port can open connections, so the number
         // that may sit in the (time-limited) handshake at once is bounded.
-        guard pendingHandshakes < PQCove.maxPendingHandshakes else {
+        guard !isShutDown, pendingHandshakes < PQCove.maxPendingHandshakes else {
             channel.abort()
             return
         }
@@ -237,14 +241,15 @@ public actor PeerNode {
         } catch {
             let host = channel.remoteHostPort.host
             channel.abort()
-            emit(.inboundRejected(host: host, reason: Self.describe(error)))
+            // Nobody is left to tell once the node is shut down.
+            if !isShutDown { emit(.inboundRejected(host: host, reason: Self.describe(error))) }
         }
     }
 
     // MARK: Discovery
 
     public func startBrowsing() {
-        guard browser == nil else { return }
+        guard browser == nil, !isShutDown else { return }
         let browser = NWBrowser(for: .bonjour(type: PQCove.bonjourServiceType, domain: nil), using: .tcp)
         browser.browseResultsChangedHandler = { [weak self] results, _ in
             var found: [String: NWEndpoint] = [:]
@@ -293,6 +298,7 @@ public actor PeerNode {
     }
 
     private func dial(_ endpoint: NWEndpoint) async throws -> PeerConnectionInfo {
+        try checkRunning()
         let channel = FrameChannel(connection: NWConnection(to: endpoint, using: FrameChannel.tcpParameters))
         let identity = self.identity
         do {
@@ -319,6 +325,9 @@ public actor PeerNode {
         channel: FrameChannel,
         direction: ConnectionDirection
     ) async throws -> PeerConnectionInfo {
+        // Checked before the trust store is asked, so a shut-down node records
+        // no peer, and again after it: `shutdown()` can run while that call waits.
+        try checkRunning()
         let peer = result.remoteIdentity
         // Identities are free to create, so without a ceiling one remote host
         // could hold open any number of sessions.
@@ -327,6 +336,7 @@ public actor PeerNode {
         }
         let remote = channel.remoteHostPort
         let status = try await trust.remember(peer, host: remote.host, port: remote.port)
+        try checkRunning()
         if status == .blocked { throw PQCoveError.peerBlocked("peer is blocked") }
         if config.requireVerifiedPeers, status != .verified {
             throw PQCoveError.peerBlocked("peer is not verified")
@@ -542,13 +552,20 @@ public actor PeerNode {
         emit(.disconnected(peerID: peerID, sessionID: link.info.sessionID, reason: reason))
     }
 
-    /// Closes every session and stops listening and browsing.
+    /// Closes every session and stops listening and browsing, for good: the
+    /// node accepts nothing and dials nothing afterwards, and handshakes that
+    /// were under way are dropped when they finish.
     public func shutdown() {
+        isShutDown = true
         for linkID in Array(links.keys) { closeLink(linkID, reason: nil, abort: false) }
         stopListening()
         browser?.cancel()
         browser = nil
         discovered = [:]
+    }
+
+    private func checkRunning() throws {
+        if isShutDown { throw PQCoveError.connection("this node has been shut down") }
     }
 
     private static func describe(_ error: any Error) -> String {

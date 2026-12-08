@@ -42,12 +42,17 @@ enum Keychain {
         return item as? Data
     }
 
+    /// Replaces the item in place, so a failed write leaves the old value
+    /// (the identity keys, for one) where it was.
     static func write(_ data: Data, account: String) throws {
-        SecItemDelete(query(account) as CFDictionary)
-        var attributes = query(account)
-        attributes[kSecValueData as String] = data
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        let status = SecItemAdd(attributes as CFDictionary, nil)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+        ]
+        var status = SecItemUpdate(query(account) as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            status = SecItemAdd(query(account).merging(attributes) { $1 } as CFDictionary, nil)
+        }
         guard status == errSecSuccess else { throw StorageError.keychain(status) }
     }
 

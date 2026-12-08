@@ -26,6 +26,33 @@ actor MemoryTrustStore: PeerTrustStore {
     }
 }
 
+/// Holds every trust question until the test lets it go, to stop a handshake
+/// between its last frame and the session being opened.
+actor GatedTrustStore: PeerTrustStore {
+    private var isOpen = false
+    private var wasAsked = false
+    private var held: [CheckedContinuation<Void, Never>] = []
+    private var askedWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func remember(_ identity: PublicIdentity, host: String, port: Int) async -> VerificationStatus {
+        wasAsked = true
+        for waiter in askedWaiters { waiter.resume() }
+        askedWaiters = []
+        if !isOpen { await withCheckedContinuation { held.append($0) } }
+        return .unverified
+    }
+
+    func waitUntilAsked() async {
+        if !wasAsked { await withCheckedContinuation { askedWaiters.append($0) } }
+    }
+
+    func release() {
+        isOpen = true
+        for waiter in held { waiter.resume() }
+        held = []
+    }
+}
+
 /// Collects a node's events so a test can wait for a particular one.
 actor EventLog {
     private var events: [NodeEvent] = []
@@ -191,6 +218,32 @@ actor EventLog {
         #expect(received.sessionID == second.sessionID)
         await alice.node.shutdown()
         await bob.node.shutdown()
+    }
+
+    @Test func handshakeFinishingAfterShutdownOpensNoSession() async throws {
+        let gate = GatedTrustStore()
+        let bob = PeerNode(identity: try LocalIdentity.generate(displayName: "Bob"), trust: gate)
+        let bobLog = EventLog(bob)
+        try await bob.startListening(port: 0)
+        guard case .listener(.listening(let port)) = await bobLog.next(where: {
+            if case .listener(.listening) = $0 { true } else { false }
+        }) else { fatalError() }
+
+        // Alice's side is complete as soon as she has sent her last handshake
+        // frame; Bob is still asking his trust store when he is shut down.
+        let alice = try Peer("Alice")
+        try await alice.node.connect(host: "127.0.0.1", port: port)
+        await gate.waitUntilAsked()
+        await bob.shutdown()
+        await gate.release()
+
+        _ = await alice.log.next { if case .disconnected = $0 { true } else { false } }
+        #expect(await bob.connections.isEmpty)
+        await #expect(throws: PQCoveError.self) {
+            try await bob.connect(host: "127.0.0.1", port: port)
+        }
+        await #expect(throws: PQCoveError.self) { try await bob.startListening(port: 0) }
+        await alice.node.shutdown()
     }
 
     @Test func connectingToAClosedPortFails() async throws {

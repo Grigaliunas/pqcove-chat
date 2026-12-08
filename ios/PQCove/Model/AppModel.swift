@@ -41,7 +41,8 @@ final class AppModel {
 
     var settings = AppSettings() {
         didSet {
-            guard settings != oldValue else { return }
+            // Restoring the stored settings at launch is not a change by the user.
+            guard settings != oldValue, !isRestoringSettings else { return }
             store?.saveSettings(settings)
             settingsChanged(from: oldValue)
         }
@@ -59,6 +60,10 @@ final class AppModel {
         didSet { if let openChatPeerID { unread[openChatPeerID] = nil } }
     }
 
+    /// True while `start()` puts the stored settings back. Without it turning
+    /// "keep history" back on would save the still empty message list over
+    /// the stored history.
+    private var isRestoringSettings = false
     private var store: FileStore?
     private var node: PeerNode?
     private var eventTask: Task<Void, Never>?
@@ -73,7 +78,9 @@ final class AppModel {
         do {
             let store = try FileStore()
             self.store = store
+            isRestoringSettings = true
             settings = store.loadSettings()
+            isRestoringSettings = false
             for record in store.loadPeers() { peers[record.peerID] = record }
             if let loaded = try IdentityStore.load() {
                 identity = loaded.identity
@@ -173,6 +180,8 @@ final class AppModel {
 
     /// Called by the node after a handshake, before the session is accepted.
     func remember(_ identity: PublicIdentity) throws -> VerificationStatus {
+        // A handshake that outlived its node (identity deleted) records nothing.
+        guard node != nil else { throw PQCoveError.notConnected }
         if var record = peers[identity.peerID] {
             guard record.ed25519Public == identity.ed25519Public,
                   record.mlDSAPublic == identity.mlDSAPublic,
@@ -272,7 +281,8 @@ final class AppModel {
             do {
                 try await node.startListening(port: port, advertiseAs: service)
             } catch {
-                listenerStatus = .failed(error.localizedDescription)
+                // A node that was replaced meanwhile has nothing to report.
+                if self.node === node { listenerStatus = .failed(error.localizedDescription) }
             }
         }
         refreshLocalAddresses()
