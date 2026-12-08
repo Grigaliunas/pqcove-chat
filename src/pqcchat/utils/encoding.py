@@ -3,7 +3,10 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 from typing import Any
+
+_B64URL_RE = re.compile(r"[A-Za-z0-9_-]*")
 
 
 def canonical_json_bytes(value: Any) -> bytes:
@@ -21,8 +24,18 @@ def b64encode(data: bytes) -> str:
 
 
 def b64decode(value: str) -> bytes:
+    """Decode unpadded base64url, rejecting every non-canonical encoding.
+
+    The stdlib decoder silently skips foreign characters and ignores stray
+    trailing bits, so one byte string would have many accepted spellings.
+    """
+    if not isinstance(value, str) or _B64URL_RE.fullmatch(value) is None:
+        raise ValueError("malformed base64url value")
     padding = "=" * (-len(value) % 4)
-    return base64.urlsafe_b64decode((value + padding).encode("ascii"))
+    decoded = base64.urlsafe_b64decode((value + padding).encode("ascii"))
+    if b64encode(decoded) != value:
+        raise ValueError("non-canonical base64url value")
+    return decoded
 
 
 def sha256(data: bytes) -> bytes:

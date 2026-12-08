@@ -9,6 +9,8 @@ from typing import Literal
 from prompt_toolkit.styles import Style
 from rich.theme import Theme as RichTheme
 
+from pqcchat.utils.toml import toml_string
+
 ThemeMode = Literal["dark", "light"]
 
 _HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -63,21 +65,23 @@ class ChatTheme:
         )
 
     def to_toml(self) -> str:
-        return f"""[theme]
-name = "{self.name}"
-mode = "{self.mode}"
-background = "{self.background}"
-surface = "{self.surface}"
-surface_alt = "{self.surface_alt}"
-text = "{self.text}"
-muted = "{self.muted}"
-accent = "{self.accent}"
-accent_alt = "{self.accent_alt}"
-success = "{self.success}"
-warning = "{self.warning}"
-error = "{self.error}"
-border = "{self.border}"
-"""
+        fields = (
+            "name",
+            "mode",
+            "background",
+            "surface",
+            "surface_alt",
+            "text",
+            "muted",
+            "accent",
+            "accent_alt",
+            "success",
+            "warning",
+            "error",
+            "border",
+        )
+        lines = [f"{field} = {toml_string(getattr(self, field))}" for field in fields]
+        return "[theme]\n" + "\n".join(lines) + "\n"
 
 
 BUILTIN_THEMES: dict[str, ChatTheme] = {

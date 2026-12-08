@@ -1,0 +1,186 @@
+"""Resource limits, heartbeat, blocking, and policy settings of a running node."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import pytest
+
+from pqcchat.cli import _require_verified_peers
+from pqcchat.config import load_config
+from pqcchat.constants import INSECURE_DEV_SUITE, MAX_FRAME_SIZE
+from pqcchat.crypto.identity import create_identity
+from pqcchat.crypto.provider import DeterministicFakeCryptoProvider
+from pqcchat.network.dialer import connect_once
+from pqcchat.network.listener import InboundListener
+from pqcchat.network.peer_manager import PeerManager
+from pqcchat.protocol.errors import FrameTooLargeError, PeerBlockedError
+from pqcchat.protocol.frames import read_frame
+from pqcchat.protocol.handshake import perform_initiator_handshake
+from pqcchat.storage.database import Database
+
+
+def _node(provider: DeterministicFakeCryptoProvider, tmp_path: Any, name: str, **kwargs: Any):
+    return PeerManager(
+        local_identity=create_identity(provider, name),
+        database=Database(tmp_path / name),
+        provider=provider,
+        **kwargs,
+    )
+
+
+async def _until(condition, *, seconds: float = 2) -> bool:
+    for _ in range(int(seconds / 0.02)):
+        if condition():
+            return True
+        await asyncio.sleep(0.02)
+    return bool(condition())
+
+
+async def test_read_frame_enforces_caller_limit() -> None:
+    reader = asyncio.StreamReader()
+    reader.feed_data((100_000).to_bytes(4, "big"))
+    with pytest.raises(FrameTooLargeError):
+        await read_frame(reader, max_size=64 * 1024)
+    # A caller cannot raise the limit above the protocol maximum either.
+    reader = asyncio.StreamReader()
+    reader.feed_data((MAX_FRAME_SIZE + 1).to_bytes(4, "big"))
+    with pytest.raises(FrameTooLargeError):
+        await read_frame(reader, max_size=10 * MAX_FRAME_SIZE)
+
+
+async def test_listener_bounds_pending_handshakes(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob")
+    listener = InboundListener(bob, "127.0.0.1", 0, max_pending_handshakes=2)
+    await listener.start()
+    host, port = listener.bound_address()
+    streams = [await asyncio.open_connection(host, port) for _ in range(6)]
+    try:
+        assert await _until(lambda: sum(reader.at_eof() for reader, _ in streams) == 4)
+        assert listener._pending_handshakes == 2
+    finally:
+        for _, writer in streams:
+            writer.close()
+        await listener.close()
+        await bob.shutdown()
+
+
+async def test_connection_limit_refuses_extra_peers(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob", max_connections=1)
+    alice = _node(provider, tmp_path, "Alice")
+    carol = _node(provider, tmp_path, "Carol")
+    listener = InboundListener(bob, "127.0.0.1", 0)
+    await listener.start()
+    host, port = listener.bound_address()
+    try:
+        await connect_once(alice, host, port)
+        assert await _until(lambda: alice.local_identity.peer_id in bob.connections)
+        await connect_once(carol, host, port)
+        assert await _until(lambda: bob.local_identity.peer_id not in carol.connections)
+        assert list(bob.connections) == [alice.local_identity.peer_id]
+        assert bob.database.get_peer(carol.local_identity.peer_id) is None
+    finally:
+        await listener.close()
+        for node in (alice, bob, carol):
+            await node.shutdown()
+
+
+async def test_heartbeat_keeps_live_peers_and_drops_silent_ones(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob", heartbeat_interval=0.05)
+    alice = _node(provider, tmp_path, "Alice", heartbeat_interval=0.05)
+    silent = create_identity(provider, "Silent")
+    listener = InboundListener(bob, "127.0.0.1", 0)
+    await listener.start()
+    host, port = listener.bound_address()
+    # Completes the handshake, then never reads or answers a PING again.
+    reader, writer = await asyncio.open_connection(host, port)
+    try:
+        await connect_once(alice, host, port)
+        await perform_initiator_handshake(reader, writer, provider, silent)
+        assert await _until(lambda: silent.peer_id in bob.connections)
+        assert await _until(lambda: silent.peer_id not in bob.connections)
+        await asyncio.sleep(0.3)
+        assert alice.local_identity.peer_id in bob.connections
+        assert bob.local_identity.peer_id in alice.connections
+    finally:
+        writer.close()
+        await listener.close()
+        for node in (alice, bob):
+            await node.shutdown()
+
+
+async def test_blocking_drops_the_session_and_refuses_reconnects(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob")
+    alice = _node(provider, tmp_path, "Alice")
+    alice_id = alice.local_identity.peer_id
+    listener = InboundListener(bob, "127.0.0.1", 0)
+    await listener.start()
+    host, port = listener.bound_address()
+    try:
+        await connect_once(alice, host, port)
+        assert await _until(lambda: alice_id in bob.connections)
+        await bob.block_peer(alice_id)
+        assert alice_id not in bob.connections
+        assert await _until(lambda: bob.local_identity.peer_id not in alice.connections)
+
+        await connect_once(alice, host, port)
+        assert await _until(lambda: bob.local_identity.peer_id not in alice.connections)
+        assert alice_id not in bob.connections
+
+        with pytest.raises(PeerBlockedError):
+            bob.database.mark_peer_verified(alice_id)
+        bob.database.unblock_peer(alice_id)
+        peer = bob.database.get_peer(alice_id)
+        assert peer is not None and peer.verification_status == "unverified"
+        await connect_once(alice, host, port)
+        assert await _until(lambda: alice_id in bob.connections)
+    finally:
+        await listener.close()
+        for node in (alice, bob):
+            await node.shutdown()
+
+
+def test_block_commands_reject_unknown_peers(tmp_path) -> None:
+    database = Database(tmp_path)
+    for action in (database.block_peer, database.unblock_peer, database.mark_peer_verified):
+        with pytest.raises(KeyError):
+            action("pqc1-unknown")
+
+
+async def test_shim_sessions_are_not_labelled_post_quantum(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    assert provider.insecure
+    bob = _node(provider, tmp_path, "Bob")
+    alice = _node(provider, tmp_path, "Alice")
+    listener = InboundListener(bob, "127.0.0.1", 0)
+    await listener.start()
+    host, port = listener.bound_address()
+    try:
+        connection = await connect_once(alice, host, port)
+        assert connection is not None
+        assert connection.session.algorithm_suite == INSECURE_DEV_SUITE
+        assert await _until(lambda: alice.local_identity.peer_id in bob.connections)
+        await alice.send_message(bob.local_identity.peer_id, "hello")
+        incoming = await asyncio.wait_for(bob.incoming.get(), timeout=2)
+        assert "NOT PQC" in incoming.crypto_label
+    finally:
+        await listener.close()
+        for node in (alice, bob):
+            await node.shutdown()
+
+
+def test_first_contact_setting_is_enforced(tmp_path) -> None:
+    assert not _require_verified_peers(load_config(tmp_path))
+    (tmp_path / "pqcove.toml").write_text(
+        "[security]\nallow_unverified_first_contact = false\n", encoding="utf-8"
+    )
+    assert _require_verified_peers(load_config(tmp_path))
+    (tmp_path / "pqcove.toml").write_text(
+        "[security]\nrequire_verified_peers = true\n", encoding="utf-8"
+    )
+    assert _require_verified_peers(load_config(tmp_path))

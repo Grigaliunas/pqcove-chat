@@ -5,6 +5,7 @@ from typing import Any
 from pqcchat.crypto.identity import PublicIdentity
 from pqcchat.utils.encoding import b64decode, fingerprint
 from pqcchat.utils.ids import peer_id_from_public_keys
+from pqcchat.utils.text import sanitize_display_name
 
 from .errors import HandshakeFailedError
 
@@ -22,7 +23,9 @@ def public_identity_from_handshake(message: dict[str, Any]) -> PublicIdentity:
         raise HandshakeFailedError("peer_id does not match presented identity keys")
     return PublicIdentity(
         peer_id=peer_id,
-        display_name=str(message.get("display_name", "")),
+        # The name is the peer's own choice; clean it once here so that no
+        # later code can print or store its control characters.
+        display_name=sanitize_display_name(str(message.get("display_name", ""))),
         fingerprint=fingerprint(ed25519_public + ml_dsa_public),
         ed25519_public=ed25519_public,
         ml_dsa_public=ml_dsa_public,

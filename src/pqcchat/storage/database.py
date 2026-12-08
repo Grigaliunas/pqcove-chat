@@ -1,12 +1,22 @@
 from __future__ import annotations
 
+import contextlib
+import os
+import secrets
 import sqlite3
 from collections.abc import Iterable
 from pathlib import Path
 
 from pqcchat.crypto.identity import LocalIdentity, PublicIdentity
 from pqcchat.crypto.provider import CryptoProvider
-from pqcchat.crypto.storage_crypto import decrypt_private_key, encrypt_private_key
+from pqcchat.crypto.storage_crypto import (
+    NONCE_SIZE,
+    SALT_SIZE,
+    decrypt_private_keys,
+    encrypt_history_body,
+    encrypt_private_keys,
+    needs_rekey,
+)
 from pqcchat.protocol.errors import PeerBlockedError
 from pqcchat.storage.migrations import SCHEMA_SQL
 from pqcchat.storage.models import LocalIdentityRecord, MessageRecord, PeerRecord
@@ -17,8 +27,10 @@ class Database:
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir.expanduser()
         self.path = self._database_path()
+        created_dir = not self.data_dir.exists()
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self._initialize()
+        self._restrict_permissions(created_dir=created_dir)
 
     def _database_path(self) -> Path:
         pqcove_path = self.data_dir / "pqcove.sqlite3"
@@ -26,6 +38,21 @@ class Database:
         if legacy_path.exists() and not pqcove_path.exists():
             return legacy_path
         return pqcove_path
+
+    def _restrict_permissions(self, *, created_dir: bool) -> None:
+        """Keep other local accounts out of the peer list, sessions and history.
+
+        The database is always made owner-only. The directory is tightened
+        only when this run created it, because ``--data-dir`` may point at a
+        folder the user shares on purpose. Windows has no POSIX modes; there
+        the profile directory's ACL already limits access.
+        """
+        if os.name != "posix":
+            return
+        with contextlib.suppress(OSError):
+            if created_dir:
+                self.data_dir.chmod(0o700)
+            self.path.chmod(0o600)
 
     def connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.path)
@@ -40,6 +67,11 @@ class Database:
             }
             if "pairing_pin" not in session_columns:
                 connection.execute("ALTER TABLE sessions ADD COLUMN pairing_pin TEXT")
+            message_columns = {
+                row["name"] for row in connection.execute("PRAGMA table_info(messages)").fetchall()
+            }
+            if "body_encrypted" not in message_columns:
+                connection.execute("ALTER TABLE messages ADD COLUMN body_encrypted BLOB")
 
     def save_local_identity(
         self,
@@ -49,11 +81,10 @@ class Database:
         provider: CryptoProvider,
     ) -> None:
         now = utcnow_iso()
-        encrypted_ed = encrypt_private_key(
-            passphrase, identity.ed25519_private, provider.random_bytes(28)
-        )
-        encrypted_ml = encrypt_private_key(
-            passphrase, identity.ml_dsa_private, provider.random_bytes(28)
+        encrypted_ed, encrypted_ml = encrypt_private_keys(
+            passphrase,
+            [identity.ed25519_private, identity.ml_dsa_private],
+            provider.random_bytes(SALT_SIZE + 2 * NONCE_SIZE),
         )
         with self.connect() as connection:
             connection.execute(
@@ -87,15 +118,39 @@ class Database:
             row = connection.execute("SELECT * FROM local_identity WHERE id = 1").fetchone()
         if row is None:
             raise FileNotFoundError("local identity has not been initialized")
+        envelopes = [row["ed25519_private_encrypted"], row["ml_dsa_private_encrypted"]]
+        ed25519_private, ml_dsa_private = decrypt_private_keys(passphrase, envelopes)
+        if any(needs_rekey(envelope) for envelope in envelopes):
+            # Written with an older, cheaper scrypt cost. The passphrase has
+            # just been proven correct, so re-encrypt at the current cost.
+            self._rewrite_private_keys(passphrase, ed25519_private, ml_dsa_private)
         return LocalIdentity(
             peer_id=row["peer_id"],
             display_name=row["display_name"],
             fingerprint=row["fingerprint"],
             ed25519_public=row["ed25519_public"],
-            ed25519_private=decrypt_private_key(passphrase, row["ed25519_private_encrypted"]),
+            ed25519_private=ed25519_private,
             ml_dsa_public=row["ml_dsa_public"],
-            ml_dsa_private=decrypt_private_key(passphrase, row["ml_dsa_private_encrypted"]),
+            ml_dsa_private=ml_dsa_private,
         )
+
+    def _rewrite_private_keys(
+        self, passphrase: str, ed25519_private: bytes, ml_dsa_private: bytes
+    ) -> None:
+        encrypted_ed, encrypted_ml = encrypt_private_keys(
+            passphrase,
+            [ed25519_private, ml_dsa_private],
+            secrets.token_bytes(SALT_SIZE + 2 * NONCE_SIZE),
+        )
+        with self.connect() as connection:
+            connection.execute(
+                """
+                UPDATE local_identity
+                SET ed25519_private_encrypted = ?, ml_dsa_private_encrypted = ?
+                WHERE id = 1
+                """,
+                (encrypted_ed, encrypted_ml),
+            )
 
     def get_local_identity_record(self) -> LocalIdentityRecord:
         with self.connect() as connection:
@@ -185,12 +240,41 @@ class Database:
         return [_peer_from_row(row) for row in rows]
 
     def mark_peer_verified(self, peer_id: str) -> None:
+        self._require_peer(peer_id)
         with self.connect() as connection:
             cursor = connection.execute(
-                "UPDATE peers SET verification_status = 'verified' WHERE peer_id = ?", (peer_id,)
+                """
+                UPDATE peers SET verification_status = 'verified'
+                WHERE peer_id = ? AND verification_status != 'blocked'
+                """,
+                (peer_id,),
             )
             if cursor.rowcount == 0:
-                raise KeyError(f"unknown peer: {peer_id}")
+                # Verifying must not quietly lift a block.
+                raise PeerBlockedError("peer is blocked; unblock it before verifying")
+
+    def block_peer(self, peer_id: str) -> None:
+        self._require_peer(peer_id)
+        with self.connect() as connection:
+            connection.execute(
+                "UPDATE peers SET verification_status = 'blocked' WHERE peer_id = ?", (peer_id,)
+            )
+
+    def unblock_peer(self, peer_id: str) -> None:
+        """Lift a block. The peer comes back unverified and must be verified again."""
+        self._require_peer(peer_id)
+        with self.connect() as connection:
+            connection.execute(
+                """
+                UPDATE peers SET verification_status = 'unverified'
+                WHERE peer_id = ? AND verification_status = 'blocked'
+                """,
+                (peer_id,),
+            )
+
+    def _require_peer(self, peer_id: str) -> None:
+        if self.get_peer(peer_id) is None:
+            raise KeyError(f"unknown peer: {peer_id}")
 
     def store_session(
         self,
@@ -250,16 +334,18 @@ class Database:
         session_id: str,
         counter: int,
         ciphertext: bytes,
-        plaintext_optional: bytes | None,
+        body_encrypted: bytes | None,
         created_at: str,
         received_at: str | None,
     ) -> None:
+        """Record a message. ``body_encrypted`` is the body sealed with the
+        local history key, or ``None`` when history is off."""
         with self.connect() as connection:
             connection.execute(
                 """
                 INSERT OR IGNORE INTO messages (
                     message_id, peer_id, direction, session_id, counter,
-                    ciphertext, plaintext_optional, created_at, received_at
+                    ciphertext, body_encrypted, created_at, received_at
                 )
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
@@ -270,11 +356,39 @@ class Database:
                     session_id,
                     counter,
                     ciphertext,
-                    plaintext_optional,
+                    body_encrypted,
                     created_at,
                     received_at,
                 ),
             )
+
+    def encrypt_legacy_history(self, history_key: bytes) -> int:
+        """Seal message bodies that older versions stored as plain text.
+
+        Returns how many rows were converted. ``secure_delete`` makes SQLite
+        zero the freed pages so the old text does not linger in the file.
+        """
+        with self.connect() as connection:
+            rows = connection.execute(
+                "SELECT message_id, plaintext_optional FROM messages "
+                "WHERE plaintext_optional IS NOT NULL"
+            ).fetchall()
+            if not rows:
+                return 0
+            connection.execute("PRAGMA secure_delete = ON")
+            for row in rows:
+                sealed = encrypt_history_body(
+                    history_key,
+                    bytes(row["plaintext_optional"]),
+                    message_id=row["message_id"],
+                    nonce=secrets.token_bytes(NONCE_SIZE),
+                )
+                connection.execute(
+                    "UPDATE messages SET body_encrypted = ?, plaintext_optional = NULL "
+                    "WHERE message_id = ?",
+                    (sealed, row["message_id"]),
+                )
+        return len(rows)
 
     def message_history(self, peer_id: str, *, limit: int = 20) -> list[MessageRecord]:
         with self.connect() as connection:
@@ -317,7 +431,7 @@ def _message_from_row(row: sqlite3.Row) -> MessageRecord:
         session_id=row["session_id"],
         counter=row["counter"],
         ciphertext=row["ciphertext"],
-        plaintext_optional=row["plaintext_optional"],
+        body_encrypted=row["body_encrypted"],
         created_at=row["created_at"],
         received_at=row["received_at"],
     )

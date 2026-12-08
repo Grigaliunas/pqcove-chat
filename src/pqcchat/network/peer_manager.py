@@ -3,13 +3,36 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from collections.abc import Coroutine
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from pqcchat.constants import MSG_ACK, MSG_CHAT, MSG_ERROR, MSG_PING, MSG_PONG
-from pqcchat.crypto.hybrid import DecryptedMessage, decrypt_text_message, encrypt_text_message
+from pqcchat.constants import (
+    HEARTBEAT_MISSED_INTERVALS,
+    INSECURE_DEV_SUITE,
+    MAX_PEER_CONNECTIONS,
+    MSG_ACK,
+    MSG_CHAT,
+    MSG_ERROR,
+    MSG_PING,
+    MSG_PONG,
+)
+from pqcchat.crypto.errors import DecryptionError
+from pqcchat.crypto.hybrid import (
+    DecryptedMessage,
+    decrypt_control_frame,
+    decrypt_text_message,
+    encrypt_control_frame,
+    encrypt_text_message,
+)
 from pqcchat.crypto.identity import LocalIdentity
 from pqcchat.crypto.provider import CryptoProvider
+from pqcchat.crypto.storage_crypto import (
+    NONCE_SIZE,
+    decrypt_history_body,
+    derive_history_key,
+    encrypt_history_body,
+)
 from pqcchat.network.connection import PeerConnection
 from pqcchat.protocol.errors import PeerBlockedError, ProtocolError
 from pqcchat.protocol.frames import read_frame, write_frame
@@ -28,6 +51,17 @@ class IncomingMessage:
     session_id: str
     body: str
     created_at: str
+    crypto_label: str = "PQC"
+
+
+@dataclass(frozen=True)
+class HistoryEntry:
+    when: str
+    direction: str
+    counter: int
+    # None when the body was not kept, or was kept but can no longer be read.
+    body: str | None
+    stored: bool
 
 
 class PeerManager:
@@ -39,15 +73,26 @@ class PeerManager:
         provider: CryptoProvider,
         require_verified_peers: bool = False,
         store_plaintext_history: bool = False,
+        heartbeat_interval: float | None = None,
+        max_connections: int = MAX_PEER_CONNECTIONS,
     ) -> None:
         self.local_identity = local_identity
         self.database = database
         self.provider = provider
         self.require_verified_peers = require_verified_peers
         self.store_plaintext_history = store_plaintext_history
+        self.heartbeat_interval = heartbeat_interval if heartbeat_interval else None
+        self.max_connections = max_connections
         self.connections: dict[str, PeerConnection] = {}
         self.incoming: asyncio.Queue[IncomingMessage] = asyncio.Queue()
         self._tasks: set[asyncio.Task[None]] = set()
+        self._history_key = derive_history_key(
+            local_identity.ed25519_private + local_identity.ml_dsa_private
+        )
+        # Older versions kept history bodies as plain text; seal any that remain.
+        converted = database.encrypt_legacy_history(self._history_key)
+        if converted:
+            LOGGER.info("Encrypted %d stored message bodies at rest.", converted)
 
     async def register_connection(
         self,
@@ -59,6 +104,13 @@ class PeerManager:
         remote_host: str,
         remote_port: int,
     ) -> PeerConnection | None:
+        peer_id = result.remote_identity.peer_id
+        # Identities are free to create, so without a ceiling one remote host
+        # could hold open any number of sessions and fill the peer table.
+        if peer_id not in self.connections and len(self.connections) >= self.max_connections:
+            writer.close()
+            await writer.wait_closed()
+            raise PeerBlockedError("connection limit reached")
         peer_record = self.database.remember_peer(
             result.remote_identity,
             host=remote_host,
@@ -70,6 +122,9 @@ class PeerManager:
             raise PeerBlockedError("peer is not verified")
 
         result.session.verified_at_start = peer_record.verification_status == "verified"
+        if self.provider.insecure:
+            # Never record or show a shim session under the post-quantum suite name.
+            result.session.algorithm_suite = INSECURE_DEV_SUITE
         self.database.store_session(
             session_id=result.session.session_id,
             peer_id=result.remote_identity.peer_id,
@@ -92,9 +147,9 @@ class PeerManager:
         if not keep:
             return None
         self.connections[connection.peer_id] = connection
-        task = asyncio.create_task(self._read_loop(connection))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        self._start_task(self._read_loop(connection))
+        if self.heartbeat_interval is not None:
+            self._start_task(self._heartbeat_loop(connection, self.heartbeat_interval))
         LOGGER.info(
             "Peer session established: peer_id=%s session_id=%s direction=%s verified=%s",
             connection.peer_id,
@@ -103,6 +158,11 @@ class PeerManager:
             result.session.verified_at_start,
         )
         return connection
+
+    def _start_task(self, coroutine: Coroutine[Any, Any, None]) -> None:
+        task = asyncio.create_task(coroutine)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
 
     async def _deduplicate(self, new_connection: PeerConnection) -> bool:
         existing = self.connections.get(new_connection.peer_id)
@@ -122,28 +182,74 @@ class PeerManager:
         connection = self.connections.get(peer_id)
         if connection is None:
             raise KeyError(f"not connected to peer: {peer_id}")
-        frame = encrypt_text_message(
-            self.provider,
-            connection.session,
-            sender_peer_id=self.local_identity.peer_id,
-            recipient_peer_id=peer_id,
-            body=body,
-        )
-        await write_frame(connection.writer, frame)
+        async with connection.send_lock:
+            frame = encrypt_text_message(
+                self.provider,
+                connection.session,
+                sender_peer_id=self.local_identity.peer_id,
+                recipient_peer_id=peer_id,
+                body=body,
+            )
+            await write_frame(connection.writer, frame)
         ciphertext = frame["ciphertext"].encode("utf-8")
-        plaintext = body.encode("utf-8") if self.store_plaintext_history else None
+        message_id = f"{connection.session.session_id}:{frame['counter']}:out"
         self.database.store_message(
-            message_id=f"{connection.session.session_id}:{frame['counter']}:out",
+            message_id=message_id,
             peer_id=peer_id,
             direction="outbound",
             session_id=connection.session.session_id,
             counter=int(frame["counter"]),
             ciphertext=ciphertext,
-            plaintext_optional=plaintext,
+            body_encrypted=self._seal_body(message_id, body),
             created_at=utcnow_iso(),
             received_at=None,
         )
         return frame
+
+    def _seal_body(self, message_id: str, body: str) -> bytes | None:
+        if not self.store_plaintext_history:
+            return None
+        return encrypt_history_body(
+            self._history_key,
+            body.encode("utf-8"),
+            message_id=message_id,
+            nonce=self.provider.random_bytes(NONCE_SIZE),
+        )
+
+    def message_history(self, peer_id: str, *, limit: int = 20) -> list[HistoryEntry]:
+        """Stored messages for a peer, newest first, with readable bodies decrypted."""
+        entries = []
+        for record in self.database.message_history(peer_id, limit=limit):
+            body: str | None = None
+            if record.body_encrypted is not None:
+                with contextlib.suppress(DecryptionError):
+                    body = decrypt_history_body(
+                        self._history_key, record.body_encrypted, message_id=record.message_id
+                    ).decode("utf-8", errors="replace")
+            entries.append(
+                HistoryEntry(
+                    when=record.received_at or record.created_at,
+                    direction=record.direction,
+                    counter=record.counter,
+                    body=body,
+                    stored=record.body_encrypted is not None,
+                )
+            )
+        return entries
+
+    async def _send_control(
+        self, connection: PeerConnection, frame_type: str, payload: dict[str, Any]
+    ) -> None:
+        async with connection.send_lock:
+            frame = encrypt_control_frame(
+                self.provider,
+                connection.session,
+                frame_type=frame_type,
+                sender_peer_id=self.local_identity.peer_id,
+                recipient_peer_id=connection.peer_id,
+                payload=payload,
+            )
+            await write_frame(connection.writer, frame)
 
     def connected_peers(self) -> list[PeerConnection]:
         return list(self.connections.values())
@@ -152,6 +258,34 @@ class PeerManager:
         connection = self.connections.get(peer_id)
         if connection is None:
             raise KeyError(f"not connected to peer: {peer_id}")
+        await self._close_connection(connection)
+
+    async def block_peer(self, peer_id: str) -> None:
+        """Refuse this peer from now on and drop any session it has open."""
+        self.database.block_peer(peer_id)
+        connection = self.connections.get(peer_id)
+        if connection is not None:
+            await self._close_connection(connection)
+
+    async def _heartbeat_loop(self, connection: PeerConnection, interval: float) -> None:
+        """Ping the peer every ``interval`` seconds and drop it once it goes silent.
+
+        Without this a peer that vanished without closing TCP (sleep, lost
+        Wi-Fi) would be shown as connected until the next send failed.
+        """
+        loop = asyncio.get_running_loop()
+        try:
+            while True:
+                await asyncio.sleep(interval)
+                if self.connections.get(connection.peer_id) is not connection:
+                    return
+                silent_for = loop.time() - connection.last_received_at
+                if silent_for > interval * HEARTBEAT_MISSED_INTERVALS:
+                    LOGGER.warning("Peer heartbeat timed out: peer_id=%s", connection.peer_id)
+                    break
+                await self._send_control(connection, MSG_PING, {"timestamp": utcnow_iso()})
+        except (ConnectionError, OSError) as exc:
+            LOGGER.info("Peer heartbeat failed: peer_id=%s error=%s", connection.peer_id, exc)
         await self._close_connection(connection)
 
     async def _read_loop(self, connection: PeerConnection) -> None:
@@ -177,15 +311,12 @@ class PeerManager:
                 frame,
                 local_peer_id=self.local_identity.peer_id,
             )
+            self._mark_alive(connection)
             await self._store_inbound(connection, decrypted)
-            await write_frame(
-                connection.writer,
-                {
-                    "type": MSG_ACK,
-                    "session_id": connection.session.session_id,
-                    "counter": decrypted.counter,
-                    "timestamp": utcnow_iso(),
-                },
+            await self._send_control(
+                connection,
+                MSG_ACK,
+                {"acked_counter": decrypted.counter, "timestamp": utcnow_iso()},
             )
             peer = self.database.get_peer(connection.peer_id)
             verification = peer.verification_status if peer else "unverified"
@@ -197,21 +328,35 @@ class PeerManager:
                     session_id=connection.session.session_id,
                     body=decrypted.body,
                     created_at=decrypted.created_at,
+                    crypto_label="DEV-SHIM, NOT PQC" if self.provider.insecure else "PQC",
                 )
             )
-        elif message_type == MSG_PING:
-            await write_frame(connection.writer, {"type": MSG_PONG, "timestamp": utcnow_iso()})
-        elif message_type in {MSG_PONG, MSG_ACK}:
-            return
+        elif message_type in {MSG_PING, MSG_PONG, MSG_ACK}:
+            # Raises unless the frame was sealed with this session's key, which
+            # ends the connection: nobody on the path can fake liveness or an ACK.
+            decrypt_control_frame(
+                self.provider,
+                connection.session,
+                frame,
+                local_peer_id=self.local_identity.peer_id,
+            )
+            self._mark_alive(connection)
+            if message_type == MSG_PING:
+                await self._send_control(connection, MSG_PONG, {"timestamp": utcnow_iso()})
         elif message_type == MSG_ERROR:
+            # Error frames are not authenticated; they are logged and nothing else.
             LOGGER.warning("Peer sent error frame: peer_id=%s", connection.peer_id)
+
+    @staticmethod
+    def _mark_alive(connection: PeerConnection) -> None:
+        """Record an authenticated frame; only those count for the heartbeat."""
+        connection.last_received_at = asyncio.get_running_loop().time()
 
     async def _store_inbound(
         self,
         connection: PeerConnection,
         decrypted: DecryptedMessage,
     ) -> None:
-        plaintext = decrypted.body.encode("utf-8") if self.store_plaintext_history else None
         self.database.store_message(
             message_id=decrypted.message_id,
             peer_id=connection.peer_id,
@@ -219,7 +364,7 @@ class PeerManager:
             session_id=connection.session.session_id,
             counter=decrypted.counter,
             ciphertext=decrypted.ciphertext,
-            plaintext_optional=plaintext,
+            body_encrypted=self._seal_body(decrypted.message_id, decrypted.body),
             created_at=decrypted.created_at,
             received_at=utcnow_iso(),
         )

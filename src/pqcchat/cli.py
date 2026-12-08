@@ -9,13 +9,20 @@ from typing import cast
 import typer
 from rich.table import Table
 
-from pqcchat.config import default_data_dir, load_config, parse_host_port, write_default_config
+from pqcchat.config import (
+    AppConfig,
+    default_data_dir,
+    load_config,
+    parse_host_port,
+    write_default_config,
+)
 from pqcchat.constants import (
     ALG_CLASSICAL_KEX,
     ALG_CLASSICAL_SIGNATURE,
     ALG_KEM,
     ALG_PQC_SIGNATURE,
     FULL_PRODUCT_NAME,
+    MIN_PASSPHRASE_LENGTH,
 )
 from pqcchat.crypto.errors import CryptoProviderUnavailableError
 from pqcchat.crypto.identity import LocalIdentity, create_identity
@@ -24,6 +31,7 @@ from pqcchat.logging_config import configure_logging
 from pqcchat.network.dialer import connect_once, connect_with_backoff
 from pqcchat.network.listener import InboundListener
 from pqcchat.network.peer_manager import PeerManager
+from pqcchat.protocol.errors import PeerBlockedError
 from pqcchat.shell.interactive import run_interactive_shell
 from pqcchat.shell.rendering import render_peers, themed_console
 from pqcchat.shell.theme import (
@@ -48,6 +56,21 @@ def _provider(insecure_dev_mode: bool) -> OqsHybridProvider:
 
 def _prompt_passphrase(confirm: bool = False) -> str:
     return cast(str, typer.prompt("Passphrase", hide_input=True, confirmation_prompt=confirm))
+
+
+def _prompt_new_passphrase() -> str:
+    """Ask for the passphrase of a new identity until it is long enough."""
+    console.print(
+        f"Choose a passphrase of at least {MIN_PASSPHRASE_LENGTH} characters. "
+        "Several unrelated words work well."
+    )
+    while True:
+        passphrase = _prompt_passphrase(confirm=True)
+        if len(passphrase) >= MIN_PASSPHRASE_LENGTH:
+            return passphrase
+        console.print(
+            f"[red]Passphrase is too short: use at least {MIN_PASSPHRASE_LENGTH} characters.[/red]"
+        )
 
 
 def _load_identity(database: Database, passphrase: str) -> LocalIdentity:
@@ -83,7 +106,7 @@ def init_command(
     if database.has_local_identity():
         console.print(f"[red]Local identity already exists in {data_dir}.[/red]")
         raise typer.Exit(1)
-    passphrase = _prompt_passphrase(confirm=True)
+    passphrase = _prompt_new_passphrase()
     identity = create_identity(provider, name)
     database.save_local_identity(identity, passphrase=passphrase, provider=provider)
     write_default_config(data_dir, display_name=name, insecure_dev_mode=insecure_dev_mode)
@@ -145,10 +168,44 @@ def verify_command(
         console.print(pairing_pin or "[dim]No session PIN stored yet.[/dim]")
     answer = typer.prompt("Type YES to mark this peer as verified")
     if answer == "YES":
-        database.mark_peer_verified(peer_id)
+        try:
+            database.mark_peer_verified(peer_id)
+        except PeerBlockedError as exc:
+            console.print(f"[red]{exc}[/red]")
+            raise typer.Exit(1) from exc
         console.print("Peer marked as verified.")
     else:
         console.print("Peer not changed.")
+
+
+@app.command("block")
+def block_command(
+    peer_id: str,
+    data_dir: Path = typer.Option(default_data_dir(), "--data-dir"),
+) -> None:
+    """Refuse all future connections from a known peer."""
+    _set_blocked(Database(data_dir.expanduser()), peer_id, blocked=True)
+
+
+@app.command("unblock")
+def unblock_command(
+    peer_id: str,
+    data_dir: Path = typer.Option(default_data_dir(), "--data-dir"),
+) -> None:
+    """Lift a block. The peer returns as unverified."""
+    _set_blocked(Database(data_dir.expanduser()), peer_id, blocked=False)
+
+
+def _set_blocked(database: Database, peer_id: str, *, blocked: bool) -> None:
+    try:
+        if blocked:
+            database.block_peer(peer_id)
+        else:
+            database.unblock_peer(peer_id)
+    except KeyError:
+        console.print("[red]Unknown peer.[/red]")
+        raise typer.Exit(1) from None
+    console.print("Peer blocked." if blocked else "Peer unblocked; it is now unverified.")
 
 
 @app.command("pairing-pin")
@@ -315,7 +372,12 @@ async def _send_async(
     if peer is None or not peer.last_known_host or not peer.last_known_port:
         console.print("[red]Peer is unknown or has no reachable address.[/red]")
         raise typer.Exit(1)
-    manager = PeerManager(local_identity=identity, database=database, provider=provider)
+    manager = PeerManager(
+        local_identity=identity,
+        database=database,
+        provider=provider,
+        require_verified_peers=_require_verified_peers(load_config(data_dir)),
+    )
     try:
         await connect_once(manager, peer.last_known_host, peer.last_known_port)
         await manager.send_message(peer_id, message)
@@ -349,8 +411,9 @@ async def _node_async(
         local_identity=identity,
         database=database,
         provider=provider,
-        require_verified_peers=config.security.require_verified_peers,
+        require_verified_peers=_require_verified_peers(config),
         store_plaintext_history=config.security.store_plaintext_history,
+        heartbeat_interval=config.network.heartbeat_interval_seconds,
     )
     if provider.insecure:
         console.print("[yellow]INSECURE DEV MODE: PQC operations use a classical shim.[/yellow]")
@@ -402,6 +465,16 @@ async def _node_async(
             task.cancel()
         await listener.close()
         await manager.shutdown()
+
+
+def _require_verified_peers(config: AppConfig) -> bool:
+    """Whether sessions with peers that are not yet marked verified are refused.
+
+    Either setting turns this on. A refused peer is still recorded, so it can
+    be verified by fingerprint with `pqcove verify` and then connect.
+    """
+    security = config.security
+    return security.require_verified_peers or not security.allow_unverified_first_contact
 
 
 def _configured_theme_file(data_dir: Path, value: str | None) -> Path | None:

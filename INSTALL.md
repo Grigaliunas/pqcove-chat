@@ -1,30 +1,30 @@
 # PQCove Chat Installation
 
-PQCove Chat 0.2.1 is a Python CLI peer-to-peer chat prototype. It requires
+PQCove Chat 0.3.0 is a Python CLI peer-to-peer chat prototype. It requires
 Python 3.11 or newer.
 
 ## Verify the ZIP
 
-Use the companion `pqcove-chat-0.2.1.zip.sha256` file published next to the
+Use the companion `pqcove-chat-0.3.0.zip.sha256` file published next to the
 ZIP. The release page also displays the same SHA-256 value.
 
 Windows PowerShell:
 
 ```powershell
-Get-FileHash .\pqcove-chat-0.2.1.zip -Algorithm SHA256
+Get-FileHash .\pqcove-chat-0.3.0.zip -Algorithm SHA256
 ```
 
 Linux or macOS:
 
 ```bash
-shasum -a 256 pqcove-chat-0.2.1.zip
+shasum -a 256 pqcove-chat-0.3.0.zip
 ```
 
 ## Windows
 
 ```powershell
-Expand-Archive .\pqcove-chat-0.2.1.zip -DestinationPath .\pqcove-chat-0.2.1
-cd .\pqcove-chat-0.2.1\pqcove-chat-0.2.1
+Expand-Archive .\pqcove-chat-0.3.0.zip -DestinationPath .\pqcove-chat-0.3.0
+cd .\pqcove-chat-0.3.0\pqcove-chat-0.3.0
 
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -37,8 +37,8 @@ pqcove --help
 ## Linux
 
 ```bash
-unzip pqcove-chat-0.2.1.zip
-cd pqcove-chat-0.2.1
+unzip pqcove-chat-0.3.0.zip
+cd pqcove-chat-0.3.0
 
 python3.11 -m venv .venv
 source .venv/bin/activate
@@ -51,8 +51,8 @@ pqcove --help
 ## macOS
 
 ```bash
-unzip pqcove-chat-0.2.1.zip
-cd pqcove-chat-0.2.1
+unzip pqcove-chat-0.3.0.zip
+cd pqcove-chat-0.3.0
 
 python3.11 -m venv .venv
 source .venv/bin/activate

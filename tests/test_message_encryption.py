@@ -20,6 +20,7 @@ def _paired_sessions():
         x25519_shared_secret=b"x" * 32,
         mlkem_shared_secret=b"k" * 32,
         transcript_hash=b"t" * 32,
+        sas_reveal=b"r" * 32,
     )
     alice_session = build_secure_session(
         local_peer_id=alice,

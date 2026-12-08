@@ -3,8 +3,8 @@
 
 **Document version:** 1.0 Draft  
 **Date:** 12 July 2026  
-**Baseline implementation:** PQCove Chat 0.2.1  
-**Wire protocol:** `pqcove/1.0`  
+**Baseline implementation:** PQCove Chat Python client speaking `pqcove/1.1` (the first release after 0.2.1)  
+**Wire protocol:** `pqcove/1.1` — not interoperable with `pqcove/1.0` (PQCove Chat 0.2.1 and earlier)  
 **Target platform:** Android OS  
 **License:** Quantum General Public License (QGPL) v3.0 — Quantum-Safe Edition  
 **Document status:** Implementation-ready specification
@@ -28,9 +28,9 @@ The words **MUST**, **MUST NOT**, **SHALL**, **SHALL NOT**, **SHOULD**, **SHOULD
 
 The Android application shall:
 
-- implement the existing PQCove `pqcove/1.0` protocol without changing its signed or encrypted data structures;
+- implement the existing PQCove `pqcove/1.1` protocol without changing its signed or encrypted data structures;
 - support Android-to-Android communication over Wi-Fi;
-- support Android-to-Python PQCove 0.2.1 communication over Wi-Fi/TCP;
+- support Android-to-Python PQCove communication over Wi-Fi/TCP with Python builds that speak `pqcove/1.1`;
 - support Android-to-Android communication over Bluetooth Classic RFCOMM;
 - allow the user to see the device's currently assigned local IP addresses;
 - allow the user to enter or edit a remote peer's IP address and port;
@@ -48,7 +48,7 @@ The Android application shall:
 | Connection scenario | Required status | Notes |
 |---|---:|---|
 | Android ↔ Android over the same Wi-Fi/LAN | Required | TCP byte-stream transport; manual IP and optional discovery |
-| Android ↔ Python PQCove 0.2.1 over Wi-Fi/LAN | Required | Exact `pqcove/1.0` wire compatibility |
+| Android ↔ Python PQCove (`pqcove/1.1` builds) over Wi-Fi/LAN | Required | Exact `pqcove/1.1` wire compatibility |
 | Android ↔ Android over Bluetooth Classic | Required | Secure RFCOMM socket; same PQCove framing and crypto protocol |
 | Android ↔ Python over Bluetooth | Out of scope for v1 | Requires a compatible Bluetooth transport adapter in the Python application |
 | Communication over mobile Internet | Not required | No relay, rendezvous server, NAT traversal, or port forwarding automation |
@@ -208,7 +208,7 @@ interface TransportListener : Closeable {
 }
 ```
 
-Transport-specific metadata shall not be added to `HELLO_INIT`, `HELLO_RESP`, encrypted messages, signed content, KDF inputs, or session identifiers in protocol version 1.0.
+Transport-specific metadata shall not be added to `HELLO_INIT`, `HELLO_RESP`, encrypted messages, signed content, KDF inputs, or session identifiers in protocol version 1.1.
 
 ---
 
@@ -281,11 +281,11 @@ Transport-specific metadata shall not be added to `HELLO_INIT`, `HELLO_RESP`, en
 - acknowledged;
 - failed.
 
-Because protocol 1.0 ACK frames are not cryptographically authenticated, `acknowledged` shall mean only that a syntactically valid ACK was received on the current connection. It shall not be presented as non-repudiation or proof that a human read the message.
+Protocol 1.1 ACK frames are encrypted and authenticated with the session key (section 13.5), so `acknowledged` means that the peer holding the session keys decrypted the message with that counter. It shall not be presented as non-repudiation or proof that a human read the message.
 
-**FR-MSG-004** — Plaintext message history shall be disabled by default. When disabled, the database may retain ciphertext and minimal delivery metadata but shall not retain the body after the UI no longer requires it.
+**FR-MSG-004** — Plaintext message history shall be disabled by default. When disabled, the database may retain ciphertext and minimal delivery metadata but shall not retain the body after the UI no longer requires it. Retained transport ciphertext cannot be decrypted later, because session keys are never stored.
 
-**FR-MSG-005** — Enabling plaintext history shall require an explicit user choice and shall explain the local-device exposure risk.
+**FR-MSG-005** — Enabling plaintext history shall require an explicit user choice and shall explain the local-device exposure risk. A retained body shall be stored only in encrypted form (section 16), never as plain text.
 
 ### 7.5 Peer management
 
@@ -519,8 +519,8 @@ Bluetooth-to-Python interoperability is not part of the first Android release un
 
 | Item | Required value |
 |---|---|
-| Protocol version | `1.0` |
-| Protocol label | `pqcove/1.0` |
+| Protocol version | `1.1` |
+| Protocol label | `pqcove/1.1` |
 | Default TCP port | `7443` |
 | Maximum frame payload | `2 * 1024 * 1024` bytes |
 | KEM | `ML-KEM-768` |
@@ -538,6 +538,7 @@ ML-KEM-768 and ML-DSA-65 correspond to the NIST-standardised ML-KEM and ML-DSA f
 ```text
 pqcove.hello_init.v1
 pqcove.hello_resp.v1
+pqcove.hello_confirm.v1
 pqcove.msg.v1
 pqcove.ack.v1
 pqcove.ping.v1
@@ -640,12 +641,12 @@ SHA256:ABCD-EF01-2345-...
 
 ### 12.1 Initiator message
 
-The initiator shall generate ephemeral X25519 and ML-KEM-768 key pairs and send a dual-signed `HELLO_INIT` frame containing:
+The initiator shall generate ephemeral X25519 and ML-KEM-768 key pairs and a 32-byte random `sas_reveal` value. It shall keep `sas_reveal` secret until it has received `HELLO_RESP` and send a dual-signed `HELLO_INIT` frame containing:
 
 ```json
 {
   "type": "pqcove.hello_init.v1",
-  "protocol_version": "1.0",
+  "protocol_version": "1.1",
   "peer_id": "pqc1-...",
   "display_name": "Alice",
   "supported": {
@@ -666,6 +667,7 @@ The initiator shall generate ephemeral X25519 and ML-KEM-768 key pairs and send 
   },
   "timestamp": "2026-07-12T12:34:56Z",
   "nonce": "<32 random bytes, base64url>",
+  "sas_commitment": "<SHA-256(UTF8(\"pqcove/1.1/sas-commitment\") || sas_reveal), base64url>",
   "signature": {
     "ed25519": "<base64url>",
     "ml_dsa_65": "<base64url>"
@@ -682,12 +684,12 @@ The responder shall:
 3. verify both signatures;
 4. generate a new ephemeral X25519 key pair;
 5. encapsulate an ML-KEM shared secret to the initiator's ephemeral ML-KEM public key;
-6. return a dual-signed `HELLO_RESP` frame.
+6. return a dual-signed `HELLO_RESP` frame that carries `hello_init_hash`, the SHA-256 of the `HELLO_INIT` signature payload (section 12.3), so that the responder's signature is valid only for the `HELLO_INIT` it answers.
 
 ```json
 {
   "type": "pqcove.hello_resp.v1",
-  "protocol_version": "1.0",
+  "protocol_version": "1.1",
   "peer_id": "pqc1-...",
   "display_name": "Bob",
   "selected": {
@@ -708,6 +710,7 @@ The responder shall:
   },
   "timestamp": "2026-07-12T12:34:57Z",
   "nonce": "<32 random bytes, base64url>",
+  "hello_init_hash": "<SHA-256(signature_payload(HELLO_INIT)), base64url>",
   "signature": {
     "ed25519": "<base64url>",
     "ml_dsa_65": "<base64url>"
@@ -725,20 +728,30 @@ signature_payload = canonical_json(message_without_top_level_signature)
 
 Both Ed25519 and ML-DSA-65 verification must succeed. Failure of either signature shall fail the handshake.
 
-### 12.4 Transcript hash
+### 12.4 Strict validation
+
+A handshake message shall be rejected unless it contains exactly the fields shown above, at every level: the top-level object, `identity_public_keys`, `ephemeral`, and `signature`. Unknown fields are an error, not ignored. `protocol_version` shall equal `1.1`.
+
+Every base64url value shall be unpadded and canonical: decoding and re-encoding it must reproduce the received string. `nonce`, `sas_commitment`, `hello_init_hash`, `sas_reveal`, and `key_confirmation` shall each decode to exactly 32 bytes.
+
+A peer that presents the local node's own `peer_id` shall be rejected.
+
+The initiator shall reject a `HELLO_RESP` whose `hello_init_hash` differs from the hash of the `HELLO_INIT` it sent.
+
+### 12.5 Transcript hash
 
 ```text
 transcript_hash = SHA-256(
     canonical_json({
-        "hello_init": complete_signed_hello_init,
-        "hello_resp": complete_signed_hello_resp
+        "hello_init": hello_init_without_top_level_signature,
+        "hello_resp": hello_resp_without_top_level_signature
     })
 )
 ```
 
-The complete signed messages, including their `signature` objects, are included in the transcript.
+Only signed content enters the transcript. The `signature` objects are excluded, because their bytes are chosen by the peer that produced them and nothing a peer can vary for free may influence the session ID or the pairing PIN.
 
-### 12.5 Master secret and directional material
+### 12.6 Master secret and directional material
 
 ```text
 hybrid_ikm = x25519_shared_secret || mlkem_shared_secret
@@ -746,7 +759,7 @@ hybrid_ikm = x25519_shared_secret || mlkem_shared_secret
 master_secret = HKDF-SHA256(
     IKM  = hybrid_ikm,
     salt = transcript_hash,
-    info = UTF8("pqcove/1.0/session-master"),
+    info = UTF8("pqcove/1.1/session-master"),
     L    = 32
 )
 ```
@@ -764,39 +777,46 @@ Derive:
 key_low_to_high = HKDF-SHA256(
     IKM=master_secret,
     salt=empty,
-    info=UTF8("pqcove/1.0/aead/<low>-><high>"),
+    info=UTF8("pqcove/1.1/aead/<low>-><high>"),
     L=32
 )
 
 key_high_to_low = HKDF-SHA256(
     IKM=master_secret,
     salt=empty,
-    info=UTF8("pqcove/1.0/aead/<high>-><low>"),
+    info=UTF8("pqcove/1.1/aead/<high>-><low>"),
     L=32
 )
 
 nonce_low_to_high = HKDF-SHA256(
     IKM=master_secret,
     salt=empty,
-    info=UTF8("pqcove/1.0/nonce/<low>-><high>"),
+    info=UTF8("pqcove/1.1/nonce/<low>-><high>"),
     L=4
 )
 
 nonce_high_to_low = HKDF-SHA256(
     IKM=master_secret,
     salt=empty,
-    info=UTF8("pqcove/1.0/nonce/<high>-><low>"),
+    info=UTF8("pqcove/1.1/nonce/<high>-><low>"),
     L=4
+)
+
+initiator_confirm_key = HKDF-SHA256(
+    IKM=master_secret,
+    salt=empty,
+    info=UTF8("pqcove/1.1/confirm/initiator"),
+    L=32
 )
 ```
 
 The Android HKDF implementation shall match the Python implementation's treatment of `salt=None` as required by the selected cryptographic provider and test vectors.
 
-### 12.6 Session ID
+### 12.7 Session ID
 
 ```text
 digest = SHA-256(
-    UTF8("pqcove/1.0/session-id") ||
+    UTF8("pqcove/1.1/session-id") ||
     transcript_hash ||
     UTF8(low_peer_id) ||
     UTF8(high_peer_id)
@@ -805,12 +825,41 @@ digest = SHA-256(
 session_id = "sess_" || base64url_no_padding(digest[0:16])
 ```
 
-### 12.7 Pairing PIN
+### 12.8 Key confirmation
+
+After deriving the session material the initiator shall send a third, unsigned handshake frame that opens its commitment and proves possession of the session secrets:
+
+```json
+{
+  "type": "pqcove.hello_confirm.v1",
+  "sas_reveal": "<32 bytes, base64url>",
+  "key_confirmation": "<32 bytes, base64url>"
+}
+```
+
+```text
+key_confirmation = HMAC-SHA256(
+    key  = initiator_confirm_key,
+    data = UTF8("pqcove/1.1/hello-confirm") || transcript_hash || sas_reveal
+)
+```
+
+The responder shall not treat the peer as connected, store its address, replace an existing session, or show a pairing PIN until it has:
+
+1. checked that `SHA-256(UTF8("pqcove/1.1/sas-commitment") || sas_reveal)` equals the `sas_commitment` from `HELLO_INIT`;
+2. verified `key_confirmation` in constant time.
+
+`HELLO_INIT` is signed but travels in the clear and can be replayed by anyone who recorded it. Only this MAC, which requires the ephemeral private keys named in `HELLO_INIT`, authenticates the initiator for the current connection.
+
+Both sides shall abort a handshake that has not completed within 15 seconds.
+
+### 12.9 Pairing PIN
 
 ```text
 digest = SHA-256(
-    UTF8("pqcove/1.0/pairing-pin") ||
+    UTF8("pqcove/1.1/pairing-pin") ||
     transcript_hash ||
+    sas_reveal ||
     UTF8(low_peer_id) ||
     UTF8(high_peer_id)
 )
@@ -819,6 +868,10 @@ pin_number = big_endian_integer(digest[0:8]) mod 1,000,000,000
 ```
 
 The number shall be zero-padded to nine digits and formatted as `XXX-XXX-XXX`.
+
+The PIN depends on `sas_reveal`, which the initiator fixes (by commitment) before it sees `HELLO_RESP` and discloses only after `HELLO_RESP` is fixed. Neither side can therefore choose its handshake message with the resulting PIN in view, which limits an active attacker to one blind 1-in-10^9 guess per handshake. Implementations shall not derive or display a PIN from the transcript alone.
+
+Shared test vectors for sections 12.6 to 12.9 are pinned in `ProtocolTest.sessionDerivationMatchesPythonVectors` and in the Python client's `tests/test_session_derivation.py`.
 
 ---
 
@@ -830,7 +883,7 @@ Each direction shall maintain an independent 64-bit message counter.
 
 - first outbound counter: `1`;
 - highest initial received counter: `0`;
-- counter shall increment exactly once for every encrypted outbound frame;
+- counter shall increment exactly once for every encrypted outbound frame, whether a chat frame or a control frame (section 13.5);
 - concurrent sends shall be serialised so that a counter and nonce can never be reused;
 - a received counter less than or equal to the highest accepted counter shall terminate or quarantine the session as a replay/protocol error.
 
@@ -844,7 +897,7 @@ nonce = 4-byte directional nonce prefix || 8-byte big-endian counter
 
 ```json
 {
-  "protocol": "pqcove/1.0",
+  "protocol": "pqcove/1.1",
   "session_id": "sess_...",
   "sender_peer_id": "pqc1-...",
   "recipient_peer_id": "pqc1-...",
@@ -889,41 +942,70 @@ The receiver shall reconstruct the expected nonce and expected AAD and compare b
 
 ### 13.5 Control frames
 
-The implementation shall support:
-
-```json
-{
-  "type": "pqcove.ack.v1",
-  "session_id": "sess_...",
-  "counter": 1,
-  "timestamp": "2026-07-12T12:35:01Z"
-}
-```
+ACK, PING and PONG are sealed with the same directional AES-256-GCM key and nonce prefix as chat frames. The outer frame has exactly these four members:
 
 ```json
 {
   "type": "pqcove.ping.v1",
-  "timestamp": "2026-07-12T12:35:30Z"
+  "session_id": "sess_...",
+  "counter": 2,
+  "ciphertext": "<base64url of ciphertext plus GCM tag>"
 }
 ```
+
+`type` is one of `pqcove.ack.v1`, `pqcove.ping.v1`, `pqcove.pong.v1`.
+
+`counter` is taken from the sender's single send counter, which chat frames and control frames share. Every frame in one direction therefore has a unique nonce (section 13.1), and the receiver keeps one highest-accepted counter per direction for both kinds of frame.
+
+The AAD is the canonical JSON of:
 
 ```json
 {
-  "type": "pqcove.pong.v1",
-  "timestamp": "2026-07-12T12:35:30Z"
+  "protocol": "pqcove/1.1",
+  "type": "pqcove.ping.v1",
+  "session_id": "sess_...",
+  "sender_peer_id": "pqc1-...",
+  "recipient_peer_id": "pqc1-...",
+  "counter": 2
 }
 ```
 
-In protocol 1.0 these control frames are not signed or encrypted. They shall therefore:
+The `type` member, absent from the chat AAD of section 13.2, ensures that a control ciphertext cannot be accepted as a chat message or as a different control type. The nonce and AAD are not transmitted; the receiver reconstructs both.
 
-- never alter peer verification state;
-- never alter identity keys;
-- never cause deletion of messages;
-- never reset replay counters;
-- never be treated as cryptographic delivery proof;
-- be ignored when their session binding is invalid.
+The encrypted payload is the canonical JSON of one of:
 
-Authenticated control frames should be designed for a future protocol revision rather than added incompatibly to version 1.0.
+```json
+{ "type": "pqcove.ack.v1", "acked_counter": 1, "timestamp": "2026-07-12T12:35:01Z" }
+```
+
+```json
+{ "type": "pqcove.ping.v1", "timestamp": "2026-07-12T12:35:30Z" }
+```
+
+```json
+{ "type": "pqcove.pong.v1", "timestamp": "2026-07-12T12:35:30Z" }
+```
+
+`acked_counter` is the counter of the chat frame being acknowledged.
+
+A receiver shall:
+
+- reject a control frame whose outer members are not exactly the four above, including the unauthenticated protocol 1.0 shape;
+- reject a counter that is not an integer greater than the highest counter accepted in that direction;
+- reject a frame whose `session_id` differs from the connection's session;
+- reject a payload whose `type` differs from the outer `type`;
+- treat any such rejection, and any AEAD failure, as a protocol error that closes the connection;
+- count only frames that passed authentication as evidence that the peer is alive.
+
+`pqcove.error.v1` frames are not authenticated. They shall be logged at most and shall never alter verification state, identity keys, stored messages, replay counters, or connection liveness.
+
+Shared test vector (pinned in `ProtocolTest.controlFrameMatchesPythonVector` and in the Python client's `tests/test_control_frames.py`): with the session material of the section 12 test vector, sender `pqc1-BBBBBBBBBBBBBBBBBBB`, recipient `pqc1-AAAAAAAAAAAAAAAAAAA`, counter `1`, type `pqcove.ping.v1` and payload timestamp `2026-07-12T12:00:00Z`, the ciphertext with tag is:
+
+```text
+b2c83336847be3a89a3ef5131a2c558561ecf1b0f2e052749bc7e236312b8925
+6ffb2155fb505f9ba1c4c220cc70059563126d00346abf7cbfae505974b4832f
+c29f725b2b11e4f7e4cb17cf
+```
 
 ---
 
@@ -1490,7 +1572,7 @@ Unit tests shall cover:
 
 ### 24.2 Golden vectors
 
-The project shall include language-neutral JSON test vectors generated from the Python PQCove 0.2.1 implementation for:
+The project shall include language-neutral JSON test vectors generated from the `pqcove/1.1` Python PQCove implementation for:
 
 - canonical JSON;
 - framed payloads;
@@ -1563,7 +1645,7 @@ The Android release shall be accepted only when all of the following are true:
 4. A user can manually enter, edit, save, and connect to a peer IP/hostname and port.
 5. A user can select a valid local bind IP from addresses assigned to the chosen network.
 6. The app provides a guarded action to open Android static Wi-Fi IP settings.
-7. Android and Python PQCove 0.2.1 can connect in both directions over Wi-Fi and exchange encrypted text messages.
+7. Android and a `pqcove/1.1` Python PQCove build can connect in both directions over Wi-Fi and exchange encrypted text messages.
 8. Two Android devices can connect in both directions over Wi-Fi.
 9. Two Android devices can connect over secure RFCOMM and exchange messages using the identical PQCove protocol.
 10. Both ends derive the same session ID and pairing PIN.
@@ -1653,7 +1735,7 @@ The implementation project shall deliver:
 
 The following shall be considered separate, versioned work:
 
-- authenticated/encrypted ACK, PING, PONG, and ERROR control frames;
+- authenticated ERROR control frames;
 - protocol negotiation beyond the fixed v1.0 suite;
 - Wi-Fi Direct;
 - privacy-preserving QR/NFC endpoint exchange;
@@ -1683,7 +1765,7 @@ The implementation team shall use the current official versions of the following
 - NIST FIPS 203, Module-Lattice-Based Key-Encapsulation Mechanism Standard;
 - NIST FIPS 204, Module-Lattice-Based Digital Signature Standard;
 - Open Quantum Safe `liboqs` Android build tooling and pinned source documentation;
-- the supplied PQCove Chat 0.2.1 source code and tests as the authoritative v1.0 interoperability baseline.
+- the PQCove Chat Python source code and tests at protocol `pqcove/1.1` as the authoritative interoperability baseline.
 
 ---
 
@@ -1695,7 +1777,7 @@ The normative first-release design is:
 - **Wi-Fi transport:** direct TCP, default port 7443;
 - **Bluetooth transport:** secure Bluetooth Classic RFCOMM;
 - **IP functions:** show current assigned IPs, enter remote IP, choose an existing local bind IP, and open Android static-IP settings;
-- **protocol:** exact PQCove `pqcove/1.0` framing and JSON;
+- **protocol:** exact PQCove `pqcove/1.1` framing and JSON;
 - **hybrid key establishment:** X25519 + ML-KEM-768;
 - **hybrid authentication:** Ed25519 + ML-DSA-65;
 - **message protection:** AES-256-GCM with HKDF-SHA256-derived directional keys;

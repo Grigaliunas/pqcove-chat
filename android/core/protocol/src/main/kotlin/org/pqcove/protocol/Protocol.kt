@@ -16,14 +16,15 @@ import javax.crypto.spec.SecretKeySpec
 import kotlinx.serialization.json.*
 
 object PqcoveProtocol {
-    const val VERSION = "1.0"
-    const val LABEL = "pqcove/1.0"
+    const val VERSION = "1.1"
+    const val LABEL = "pqcove/1.1"
     const val DEFAULT_PORT = 7443
     const val MAX_FRAME_SIZE = 2 * 1024 * 1024
     const val MAX_MESSAGE_BODY = 64 * 1024
+    const val SAS_REVEAL_SIZE = 32
     const val SUITE = "X25519+ML-KEM-768/Ed25519+ML-DSA-65/AES-256-GCM"
     val types = setOf(
-        "pqcove.hello_init.v1", "pqcove.hello_resp.v1", "pqcove.msg.v1",
+        "pqcove.hello_init.v1", "pqcove.hello_resp.v1", "pqcove.hello_confirm.v1", "pqcove.msg.v1",
         "pqcove.ack.v1", "pqcove.ping.v1", "pqcove.pong.v1",
         "pqcove.error.v1", "pqcove.plaintext_message.v1"
     )
@@ -104,7 +105,8 @@ object Frames {
 data class SessionMaterial(
     val sessionId: String, val pairingPin: String, val lowPeerId: String, val highPeerId: String,
     val keyLowToHigh: ByteArray, val keyHighToLow: ByteArray,
-    val nonceLowToHigh: ByteArray, val nonceHighToLow: ByteArray
+    val nonceLowToHigh: ByteArray, val nonceHighToLow: ByteArray,
+    val initiatorConfirmKey: ByteArray
 )
 
 object ProtocolCrypto {
@@ -126,16 +128,38 @@ object ProtocolCrypto {
         prk.fill(0); t.fill(0); return result
     }
 
-    fun deriveSession(local: String, remote: String, xSecret: ByteArray, kemSecret: ByteArray, transcript: ByteArray): SessionMaterial {
+    private fun label(suffix: String) = "${PqcoveProtocol.LABEL}/$suffix".toByteArray(Charsets.UTF_8)
+    private fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray =
+        Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(key, "HmacSHA256")); doFinal(data) }
+
+    /** Commitment the initiator sends in HELLO_INIT and opens in HELLO_CONFIRM. */
+    fun sasCommitment(sasReveal: ByteArray): ByteArray {
+        require(sasReveal.size == PqcoveProtocol.SAS_REVEAL_SIZE)
+        return sha256(label("sas-commitment") + sasReveal)
+    }
+
+    /** MAC proving the initiator holds the session secrets for this transcript. */
+    fun keyConfirmationTag(confirmKey: ByteArray, transcript: ByteArray, sasReveal: ByteArray): ByteArray =
+        hmacSha256(confirmKey, label("hello-confirm") + transcript + sasReveal)
+
+    /**
+     * Must stay byte-identical to `derive_session_material` in the Python client; the shared
+     * vectors in ProtocolTest and tests/test_session_derivation.py pin both sides.
+     * The pairing PIN mixes in [sasReveal], which the initiator commits to in HELLO_INIT and
+     * discloses only after HELLO_RESP, so neither side can choose a message with the PIN in view.
+     */
+    fun deriveSession(local: String, remote: String, xSecret: ByteArray, kemSecret: ByteArray, transcript: ByteArray, sasReveal: ByteArray): SessionMaterial {
+        require(transcript.size == 32 && sasReveal.size == PqcoveProtocol.SAS_REVEAL_SIZE)
         val low = minOf(local, remote); val high = maxOf(local, remote)
-        val master = hkdf(xSecret + kemSecret, transcript, "$PqcoveProtocol.LABEL/session-master".toByteArray(), 32)
-        fun derive(kind: String, from: String, to: String, size: Int) = hkdf(master, null, "${PqcoveProtocol.LABEL}/$kind/$from->$to".toByteArray(), size)
-        val sid = sha256("pqcove/1.0/session-id".toByteArray() + transcript + low.toByteArray() + high.toByteArray())
-        val pinHash = sha256("pqcove/1.0/pairing-pin".toByteArray() + transcript + low.toByteArray() + high.toByteArray())
+        val master = hkdf(xSecret + kemSecret, transcript, label("session-master"), 32)
+        fun derive(kind: String, from: String, to: String, size: Int) = hkdf(master, null, label("$kind/$from->$to"), size)
+        val sid = sha256(label("session-id") + transcript + low.toByteArray() + high.toByteArray())
+        val pinHash = sha256(label("pairing-pin") + transcript + sasReveal + low.toByteArray() + high.toByteArray())
         val number = java.lang.Long.remainderUnsigned(ByteBuffer.wrap(pinHash, 0, 8).long, 1_000_000_000L)
         val digits = number.toString().padStart(9, '0')
         return SessionMaterial("sess_" + Base64Url.encode(sid.copyOf(16)), "${digits.take(3)}-${digits.substring(3,6)}-${digits.takeLast(3)}", low, high,
-            derive("aead", low, high, 32), derive("aead", high, low, 32), derive("nonce", low, high, 4), derive("nonce", high, low, 4)).also { master.fill(0) }
+            derive("aead", low, high, 32), derive("aead", high, low, 32), derive("nonce", low, high, 4), derive("nonce", high, low, 4),
+            hkdf(master, null, label("confirm/initiator"), 32)).also { master.fill(0) }
     }
 
     fun nonce(prefix: ByteArray, counter: Long): ByteArray {
@@ -144,6 +168,48 @@ object ProtocolCrypto {
     }
     fun encrypt(key: ByteArray, nonce: ByteArray, plaintext: ByteArray, aad: ByteArray): ByteArray = cipher(Cipher.ENCRYPT_MODE, key, nonce, plaintext, aad)
     fun decrypt(key: ByteArray, nonce: ByteArray, ciphertext: ByteArray, aad: ByteArray): ByteArray = cipher(Cipher.DECRYPT_MODE, key, nonce, ciphertext, aad)
+
+    val controlTypes = setOf("pqcove.ack.v1", "pqcove.ping.v1", "pqcove.pong.v1")
+
+    /** AAD of a sealed ACK, PING or PONG. The "type" member keeps it apart from the chat AAD. */
+    fun controlAad(type: String, sessionId: String, sender: String, recipient: String, counter: Long): ByteArray {
+        require(type in controlTypes)
+        return CanonicalJson.encode(buildJsonObject {
+            put("protocol", PqcoveProtocol.LABEL); put("type", type); put("session_id", sessionId)
+            put("sender_peer_id", sender); put("recipient_peer_id", recipient); put("counter", counter)
+        })
+    }
+
+    /**
+     * Seals a control frame; mirrors `encrypt_control_frame` in the Python client. [counter] is the
+     * sender's next send counter, shared with chat frames, and must be advanced by the caller.
+     */
+    fun sealControl(type: String, sessionId: String, sender: String, recipient: String, counter: Long,
+                    key: ByteArray, noncePrefix: ByteArray, payload: JsonObject): JsonObject {
+        val plaintext = CanonicalJson.encode(JsonObject(payload + ("type" to JsonPrimitive(type))))
+        val sealed = encrypt(key, nonce(noncePrefix, counter), plaintext, controlAad(type, sessionId, sender, recipient, counter))
+        return buildJsonObject { put("type", type); put("session_id", sessionId); put("counter", counter); put("ciphertext", Base64Url.encode(sealed)) }
+    }
+
+    /**
+     * Authenticates a received control frame and returns its payload. [highestSeen] is the highest
+     * counter accepted so far in this direction; the caller stores the frame's counter on success.
+     */
+    fun openControl(frame: JsonObject, sessionId: String, sender: String, recipient: String, highestSeen: Long,
+                    key: ByteArray, noncePrefix: ByteArray): JsonObject {
+        if (frame.keys != setOf("type", "session_id", "counter", "ciphertext")) throw ProtocolException("Control frame is not authenticated")
+        val type = (frame["type"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (type == null || type !in controlTypes) throw ProtocolException("Expected control frame")
+        if ((frame["session_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content != sessionId) throw ProtocolException("Control frame session mismatch")
+        val counter = (frame["counter"] as? JsonPrimitive)?.takeUnless { it.isString }?.content?.toLongOrNull()
+        if (counter == null || counter <= highestSeen) throw ProtocolException("Replayed or decreasing control frame counter")
+        val sealed = Base64Url.decode((frame["ciphertext"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: throw ProtocolException("Malformed control frame"))
+        val payload = try { CanonicalJson.parse(decrypt(key, nonce(noncePrefix, counter), sealed, controlAad(type, sessionId, sender, recipient, counter))) }
+        catch (e: java.security.GeneralSecurityException) { throw ProtocolException("Control frame failed authentication", e) }
+        if ((payload["type"] as? JsonPrimitive)?.content != type) throw ProtocolException("Control frame payload type mismatch")
+        return payload
+    }
+
     private fun cipher(mode: Int, key: ByteArray, nonce: ByteArray, data: ByteArray, aad: ByteArray): ByteArray =
         Cipher.getInstance("AES/GCM/NoPadding").run { init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce)); updateAAD(aad); doFinal(data) }
 }

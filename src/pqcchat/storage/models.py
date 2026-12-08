@@ -35,6 +35,7 @@ class MessageRecord:
     session_id: str
     counter: int
     ciphertext: bytes
-    plaintext_optional: bytes | None
+    # Body sealed with the local history key; None when history is off.
+    body_encrypted: bytes | None
     created_at: str
     received_at: str | None
