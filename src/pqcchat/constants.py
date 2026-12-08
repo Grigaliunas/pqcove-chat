@@ -13,6 +13,11 @@ HANDSHAKE_MAX_FRAME_SIZE = 64 * 1024
 HANDSHAKE_TIMEOUT_SECONDS = 15.0
 MAX_PENDING_HANDSHAKES = 32
 MAX_PEER_CONNECTIONS = 64
+# Longest a frame may wait to be handed to the network. A peer that keeps the
+# connection open but stops reading would otherwise block the sender for good.
+SEND_TIMEOUT_SECONDS = 30.0
+# Grace period for unsent data to flush when a connection is closed.
+CLOSE_TIMEOUT_SECONDS = 2.0
 # A peer is dropped after this many heartbeat intervals without any frame.
 HEARTBEAT_MISSED_INTERVALS = 3
 HANDSHAKE_NONCE_SIZE = 32

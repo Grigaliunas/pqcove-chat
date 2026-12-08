@@ -184,3 +184,172 @@ def test_first_contact_setting_is_enforced(tmp_path) -> None:
         "[security]\nrequire_verified_peers = true\n", encoding="utf-8"
     )
     assert _require_verified_peers(load_config(tmp_path))
+
+
+async def _peer_that_stops_reading(provider, node):
+    """Finish a handshake with ``node`` from a raw socket, then never read again."""
+    listener = InboundListener(node, "127.0.0.1", 0)
+    await listener.start()
+    reader, writer = await asyncio.open_connection(*listener.bound_address())
+    stuck = create_identity(provider, "Stuck")
+    await perform_initiator_handshake(reader, writer, provider, stuck)
+    assert await _until(lambda: stuck.peer_id in node.connections)
+    return listener, writer, stuck.peer_id
+
+
+def _flood(node, peer_id: str) -> list[asyncio.Task[Any]]:
+    # Far more than the socket buffers hold, so the writes must block.
+    return [asyncio.create_task(node.send_message(peer_id, "x" * 1_000_000)) for _ in range(12)]
+
+
+async def _assert_released(node, peer_id: str, sends: list[asyncio.Task[Any]]) -> None:
+    assert await _until(lambda: peer_id not in node.connections, seconds=5)
+    results = await asyncio.wait_for(asyncio.gather(*sends, return_exceptions=True), timeout=5)
+    failures = [result for result in results if isinstance(result, Exception)]
+    assert failures and all(isinstance(failure, OSError) for failure in failures)
+    await asyncio.wait_for(node.shutdown(), timeout=5)
+
+
+async def test_heartbeat_drops_a_peer_that_stops_reading(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob", heartbeat_interval=0.05)
+    listener, writer, peer_id = await _peer_that_stops_reading(provider, bob)
+    try:
+        # The blocked writes hold the send lock; the heartbeat must not queue
+        # behind them, and the senders must be released, not left hanging.
+        await _assert_released(bob, peer_id, _flood(bob, peer_id))
+    finally:
+        writer.transport.abort()
+        await listener.close()
+
+
+async def test_blocked_send_times_out_without_a_heartbeat(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob", send_timeout=0.2)
+    listener, writer, peer_id = await _peer_that_stops_reading(provider, bob)
+    try:
+        sends = _flood(bob, peer_id)
+        await _assert_released(bob, peer_id, sends)
+        messages = {str(task.exception()) for task in sends if task.exception()}
+        assert any("not reading" in message for message in messages)
+    finally:
+        writer.transport.abort()
+        await listener.close()
+
+
+async def test_shutdown_does_not_wait_for_a_peer_that_stops_reading(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob")
+    listener, writer, peer_id = await _peer_that_stops_reading(provider, bob)
+    sends = _flood(bob, peer_id)
+    try:
+        await asyncio.sleep(0.2)
+        assert peer_id in bob.connections
+        await asyncio.wait_for(bob.shutdown(), timeout=5)
+        assert peer_id not in bob.connections
+        await asyncio.wait_for(asyncio.gather(*sends, return_exceptions=True), timeout=5)
+    finally:
+        writer.transport.abort()
+        await listener.close()
+
+
+async def test_listener_close_does_not_wait_for_connected_peers(tmp_path) -> None:
+    # Server.wait_closed() waits for accepted connections from Python 3.12.1
+    # and Server.close_clients() only exists from 3.13, so the listener has to
+    # end its own connections or a connected peer keeps the node from exiting.
+    provider = DeterministicFakeCryptoProvider()
+    alice = _node(provider, tmp_path, "Alice")
+    bob = _node(provider, tmp_path, "Bob")
+    listener = InboundListener(bob, "127.0.0.1", 0)
+    await listener.start()
+    host, port = listener.bound_address()
+    try:
+        await connect_once(alice, host, port)
+        assert await _until(lambda: alice.local_identity.peer_id in bob.connections)
+        await asyncio.wait_for(listener.close(), timeout=5)
+        assert await _until(lambda: not bob.connections)
+        assert await _until(lambda: not alice.connections)
+    finally:
+        for node in (alice, bob):
+            await node.shutdown()
+
+
+async def test_listener_close_does_not_wait_for_a_pending_handshake(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob")
+    listener = InboundListener(bob, "127.0.0.1", 0)
+    await listener.start()
+    host, port = listener.bound_address()
+    # Connects and then sends nothing, so the handshake stays pending.
+    reader, writer = await asyncio.open_connection(host, port)
+    try:
+        assert await _until(lambda: listener._pending_handshakes == 1)
+        await asyncio.wait_for(listener.close(), timeout=5)
+        assert await _until(reader.at_eof)
+        assert await _until(lambda: listener._pending_handshakes == 0)
+    finally:
+        writer.close()
+        await bob.shutdown()
+
+
+@pytest.mark.parametrize("drop", ["disconnect", "shutdown"])
+async def test_send_cut_off_by_a_drop_is_not_reported_as_sent(tmp_path, drop: str) -> None:
+    # Dropping a connection ends a blocked drain() without an error. A send
+    # that was still waiting there must fail and must not be kept as sent.
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob")
+    listener, writer, peer_id = await _peer_that_stops_reading(provider, bob)
+    sends = _flood(bob, peer_id)
+    try:
+        await asyncio.sleep(0.2)
+        blocked = [send for send in sends if not send.done()]
+        assert blocked
+        kept = len(bob.message_history(peer_id, limit=100))
+        if drop == "disconnect":
+            await asyncio.wait_for(bob.disconnect(peer_id), timeout=5)
+        else:
+            await asyncio.wait_for(bob.shutdown(), timeout=5)
+        results = await asyncio.wait_for(
+            asyncio.gather(*blocked, return_exceptions=True), timeout=5
+        )
+        assert all(isinstance(result, OSError) for result in results), results
+        assert len(bob.message_history(peer_id, limit=100)) == kept
+    finally:
+        writer.transport.abort()
+        await listener.close()
+        await bob.shutdown()
+
+
+async def test_disconnect_lets_a_send_that_is_under_way_finish(tmp_path) -> None:
+    # A send that is only waiting for a slow peer must not be reported as
+    # failed because the connection is closed while its frame still gets out.
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob")
+    listener = InboundListener(bob, "127.0.0.1", 0)
+    await listener.start()
+    reader, writer = await asyncio.open_connection(*listener.bound_address())
+    slow = create_identity(provider, "Slow")
+    await perform_initiator_handshake(reader, writer, provider, slow)
+    assert await _until(lambda: slow.peer_id in bob.connections)
+    sends = _flood(bob, slow.peer_id)
+    try:
+        await asyncio.sleep(0.2)
+        waiting = [send for send in sends if not send.done()]
+        assert len(waiting) > 1
+        kept = len(bob.message_history(slow.peer_id, limit=100))
+        closing = asyncio.create_task(bob.disconnect(slow.peer_id))
+        await asyncio.sleep(0.05)
+        # The peer starts reading again and takes everything until EOF.
+        await asyncio.wait_for(reader.read(), timeout=10)
+        await asyncio.wait_for(closing, timeout=5)
+        results = await asyncio.wait_for(
+            asyncio.gather(*waiting, return_exceptions=True), timeout=5
+        )
+        # The send that was under way went out; the ones queued behind it did not.
+        assert not isinstance(results[0], BaseException), results[0]
+        assert all(isinstance(result, OSError) for result in results[1:]), results
+        assert len(bob.message_history(slow.peer_id, limit=100)) == kept + 1
+    finally:
+        writer.transport.abort()
+        await listener.close()
+        await bob.shutdown()

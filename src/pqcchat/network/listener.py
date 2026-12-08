@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import socket
+import weakref
 from collections.abc import Sequence
 
-from pqcchat.constants import MAX_PENDING_HANDSHAKES
+from pqcchat.constants import CLOSE_TIMEOUT_SECONDS, MAX_PENDING_HANDSHAKES
 from pqcchat.network.peer_manager import PeerManager
 from pqcchat.protocol.handshake import perform_responder_handshake
 
@@ -26,6 +28,8 @@ class InboundListener:
         self.port = port
         self.max_pending_handshakes = max_pending_handshakes
         self._pending_handshakes = 0
+        # Every accepted connection, so close() can end them itself.
+        self._clients: weakref.WeakSet[asyncio.StreamWriter] = weakref.WeakSet()
         self.server: asyncio.Server | None = None
 
     async def start(self) -> None:
@@ -48,6 +52,7 @@ class InboundListener:
     ) -> None:
         peername = writer.get_extra_info("peername") or ("unknown", 0)
         remote_host, remote_port = str(peername[0]), int(peername[1])
+        self._clients.add(writer)
         # Anyone who can reach the port can open connections, so the number
         # that may sit in the (time-limited) handshake at once is bounded.
         if self._pending_handshakes >= self.max_pending_handshakes:
@@ -84,16 +89,25 @@ class InboundListener:
             await writer.wait_closed()
 
     async def close(self) -> None:
+        """Stop listening and end every connection this listener accepted.
+
+        From Python 3.12.1 ``Server.wait_closed()`` waits for all accepted
+        connections, and ``Server.close_clients()`` only exists from 3.13, so
+        the listener closes its own connections and never waits without a
+        limit: a peer that is still connected, or one that has stopped
+        reading, must not keep the node from shutting down.
+        """
         if self.server is None:
             return
         self.server.close()
-        close_clients = getattr(self.server, "close_clients", None)
-        if close_clients is not None:
-            close_clients()
+        for writer in list(self._clients):
+            writer.close()
         try:
-            await asyncio.wait_for(self.server.wait_closed(), timeout=5)
+            async with asyncio.timeout(CLOSE_TIMEOUT_SECONDS):
+                await self.server.wait_closed()
         except TimeoutError:
-            abort_clients = getattr(self.server, "abort_clients", None)
-            if abort_clients is not None:
-                abort_clients()
-            await self.server.wait_closed()
+            for writer in list(self._clients):
+                writer.transport.abort()
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(CLOSE_TIMEOUT_SECONDS):
+                    await self.server.wait_closed()
