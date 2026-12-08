@@ -184,3 +184,70 @@ def test_first_contact_setting_is_enforced(tmp_path) -> None:
         "[security]\nrequire_verified_peers = true\n", encoding="utf-8"
     )
     assert _require_verified_peers(load_config(tmp_path))
+
+
+async def _peer_that_stops_reading(provider, node):
+    """Finish a handshake with ``node`` from a raw socket, then never read again."""
+    listener = InboundListener(node, "127.0.0.1", 0)
+    await listener.start()
+    reader, writer = await asyncio.open_connection(*listener.bound_address())
+    stuck = create_identity(provider, "Stuck")
+    await perform_initiator_handshake(reader, writer, provider, stuck)
+    assert await _until(lambda: stuck.peer_id in node.connections)
+    return listener, writer, stuck.peer_id
+
+
+def _flood(node, peer_id: str) -> list[asyncio.Task[Any]]:
+    # Far more than the socket buffers hold, so the writes must block.
+    return [asyncio.create_task(node.send_message(peer_id, "x" * 1_000_000)) for _ in range(12)]
+
+
+async def _assert_released(node, peer_id: str, sends: list[asyncio.Task[Any]]) -> None:
+    assert await _until(lambda: peer_id not in node.connections, seconds=5)
+    results = await asyncio.wait_for(asyncio.gather(*sends, return_exceptions=True), timeout=5)
+    failures = [result for result in results if isinstance(result, Exception)]
+    assert failures and all(isinstance(failure, OSError) for failure in failures)
+    await asyncio.wait_for(node.shutdown(), timeout=5)
+
+
+async def test_heartbeat_drops_a_peer_that_stops_reading(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob", heartbeat_interval=0.05)
+    listener, writer, peer_id = await _peer_that_stops_reading(provider, bob)
+    try:
+        # The blocked writes hold the send lock; the heartbeat must not queue
+        # behind them, and the senders must be released, not left hanging.
+        await _assert_released(bob, peer_id, _flood(bob, peer_id))
+    finally:
+        writer.transport.abort()
+        await listener.close()
+
+
+async def test_blocked_send_times_out_without_a_heartbeat(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob", send_timeout=0.2)
+    listener, writer, peer_id = await _peer_that_stops_reading(provider, bob)
+    try:
+        sends = _flood(bob, peer_id)
+        await _assert_released(bob, peer_id, sends)
+        messages = {str(task.exception()) for task in sends if task.exception()}
+        assert any("not reading" in message for message in messages)
+    finally:
+        writer.transport.abort()
+        await listener.close()
+
+
+async def test_shutdown_does_not_wait_for_a_peer_that_stops_reading(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob")
+    listener, writer, peer_id = await _peer_that_stops_reading(provider, bob)
+    sends = _flood(bob, peer_id)
+    try:
+        await asyncio.sleep(0.2)
+        assert peer_id in bob.connections
+        await asyncio.wait_for(bob.shutdown(), timeout=5)
+        assert peer_id not in bob.connections
+        await asyncio.wait_for(asyncio.gather(*sends, return_exceptions=True), timeout=5)
+    finally:
+        writer.transport.abort()
+        await listener.close()

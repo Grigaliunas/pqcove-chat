@@ -188,7 +188,10 @@ heartbeat_interval_seconds = 30
   has been silent for three intervals. Set it to `0` to turn this off.
 
 A node also limits itself to 64 peer sessions and 32 connections that are still
-in the handshake, and gives each handshake 15 seconds to finish.
+in the handshake, and gives each handshake 15 seconds to finish. A peer that
+keeps its connection open but stops reading is dropped: a send that cannot be
+handed to the network within 30 seconds fails, and the heartbeat drops such a
+peer sooner.
 
 ## Message history
 

@@ -3,11 +3,12 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from pqcchat.constants import (
+    CLOSE_TIMEOUT_SECONDS,
     HEARTBEAT_MISSED_INTERVALS,
     INSECURE_DEV_SUITE,
     MAX_PEER_CONNECTIONS,
@@ -16,6 +17,7 @@ from pqcchat.constants import (
     MSG_ERROR,
     MSG_PING,
     MSG_PONG,
+    SEND_TIMEOUT_SECONDS,
 )
 from pqcchat.crypto.errors import DecryptionError
 from pqcchat.crypto.hybrid import (
@@ -75,6 +77,7 @@ class PeerManager:
         store_plaintext_history: bool = False,
         heartbeat_interval: float | None = None,
         max_connections: int = MAX_PEER_CONNECTIONS,
+        send_timeout: float = SEND_TIMEOUT_SECONDS,
     ) -> None:
         self.local_identity = local_identity
         self.database = database
@@ -83,6 +86,7 @@ class PeerManager:
         self.store_plaintext_history = store_plaintext_history
         self.heartbeat_interval = heartbeat_interval if heartbeat_interval else None
         self.max_connections = max_connections
+        self.send_timeout = send_timeout
         self.connections: dict[str, PeerConnection] = {}
         self.incoming: asyncio.Queue[IncomingMessage] = asyncio.Queue()
         self._tasks: set[asyncio.Task[None]] = set()
@@ -182,15 +186,16 @@ class PeerManager:
         connection = self.connections.get(peer_id)
         if connection is None:
             raise KeyError(f"not connected to peer: {peer_id}")
-        async with connection.send_lock:
-            frame = encrypt_text_message(
+        frame = await self._seal_and_write(
+            connection,
+            lambda: encrypt_text_message(
                 self.provider,
                 connection.session,
                 sender_peer_id=self.local_identity.peer_id,
                 recipient_peer_id=peer_id,
                 body=body,
-            )
-            await write_frame(connection.writer, frame)
+            ),
+        )
         ciphertext = frame["ciphertext"].encode("utf-8")
         message_id = f"{connection.session.session_id}:{frame['counter']}:out"
         self.database.store_message(
@@ -240,16 +245,41 @@ class PeerManager:
     async def _send_control(
         self, connection: PeerConnection, frame_type: str, payload: dict[str, Any]
     ) -> None:
-        async with connection.send_lock:
-            frame = encrypt_control_frame(
+        await self._seal_and_write(
+            connection,
+            lambda: encrypt_control_frame(
                 self.provider,
                 connection.session,
                 frame_type=frame_type,
                 sender_peer_id=self.local_identity.peer_id,
                 recipient_peer_id=connection.peer_id,
                 payload=payload,
-            )
-            await write_frame(connection.writer, frame)
+            ),
+        )
+
+    async def _seal_and_write(
+        self, connection: PeerConnection, seal: Callable[[], dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Take the next counter, seal a frame and hand it to the network.
+
+        Sealing and writing happen under the connection's send lock so frames
+        leave in counter order. The whole step is bounded: a peer that keeps
+        the connection open but stops reading fills the socket buffer, and
+        without a limit every later sender, the heartbeat included, would
+        queue behind the blocked write for as long as TCP stays up.
+        """
+        try:
+            async with asyncio.timeout(self.send_timeout):
+                async with connection.send_lock:
+                    if self.connections.get(connection.peer_id) is not connection:
+                        raise ConnectionError("connection is closed")
+                    frame = seal()
+                    await write_frame(connection.writer, frame)
+                    return frame
+        except TimeoutError:
+            LOGGER.warning("Peer is not reading; dropping: peer_id=%s", connection.peer_id)
+            await self._close_connection(connection, abort=True)
+            raise ConnectionError("peer is not reading; connection dropped") from None
 
     def connected_peers(self) -> list[PeerConnection]:
         return list(self.connections.values())
@@ -272,6 +302,9 @@ class PeerManager:
 
         Without this a peer that vanished without closing TCP (sleep, lost
         Wi-Fi) would be shown as connected until the next send failed.
+
+        A ping gets one interval to leave. If it cannot, the peer is not
+        reading, and waiting longer would also stall the silence check below.
         """
         loop = asyncio.get_running_loop()
         try:
@@ -283,10 +316,16 @@ class PeerManager:
                 if silent_for > interval * HEARTBEAT_MISSED_INTERVALS:
                     LOGGER.warning("Peer heartbeat timed out: peer_id=%s", connection.peer_id)
                     break
-                await self._send_control(connection, MSG_PING, {"timestamp": utcnow_iso()})
+                try:
+                    async with asyncio.timeout(interval):
+                        await self._send_control(connection, MSG_PING, {"timestamp": utcnow_iso()})
+                except TimeoutError:
+                    LOGGER.warning("Peer is not reading pings: peer_id=%s", connection.peer_id)
+                    break
         except (ConnectionError, OSError) as exc:
             LOGGER.info("Peer heartbeat failed: peer_id=%s error=%s", connection.peer_id, exc)
-        await self._close_connection(connection)
+        # The peer is gone or stuck, so there is nobody to flush unsent data to.
+        await self._close_connection(connection, abort=True)
 
     async def _read_loop(self, connection: PeerConnection) -> None:
         try:
@@ -313,11 +352,6 @@ class PeerManager:
             )
             self._mark_alive(connection)
             await self._store_inbound(connection, decrypted)
-            await self._send_control(
-                connection,
-                MSG_ACK,
-                {"acked_counter": decrypted.counter, "timestamp": utcnow_iso()},
-            )
             peer = self.database.get_peer(connection.peer_id)
             verification = peer.verification_status if peer else "unverified"
             await self.incoming.put(
@@ -330,6 +364,13 @@ class PeerManager:
                     created_at=decrypted.created_at,
                     crypto_label="DEV-SHIM, NOT PQC" if self.provider.insecure else "PQC",
                 )
+            )
+            # Acknowledge last: the message is already stored and shown even if
+            # the peer is not reading and the ACK cannot be delivered.
+            await self._send_control(
+                connection,
+                MSG_ACK,
+                {"acked_counter": decrypted.counter, "timestamp": utcnow_iso()},
             )
         elif message_type in {MSG_PING, MSG_PONG, MSG_ACK}:
             # Raises unless the frame was sealed with this session's key, which
@@ -369,14 +410,26 @@ class PeerManager:
             received_at=utcnow_iso(),
         )
 
-    async def _close_connection(self, connection: PeerConnection) -> None:
+    async def _close_connection(self, connection: PeerConnection, *, abort: bool = False) -> None:
+        """Close a connection. ``abort`` discards unsent data instead of flushing it."""
         current = self.connections.get(connection.peer_id)
         if current is connection:
             self.connections.pop(connection.peer_id, None)
         self.database.close_session(connection.session.session_id)
-        connection.writer.close()
-        with contextlib.suppress(Exception):
-            await connection.writer.wait_closed()
+        writer = connection.writer
+        if abort:
+            writer.transport.abort()
+        else:
+            writer.close()
+        try:
+            async with asyncio.timeout(CLOSE_TIMEOUT_SECONDS):
+                await writer.wait_closed()
+        except TimeoutError:
+            # Unsent data and a peer that is not reading: a graceful close
+            # would wait for as long as the peer keeps the socket open.
+            writer.transport.abort()
+        except Exception:
+            LOGGER.debug("Connection closed with an error: peer_id=%s", connection.peer_id)
 
     async def shutdown(self) -> None:
         connections = list(self.connections.values())
