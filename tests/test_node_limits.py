@@ -318,3 +318,38 @@ async def test_send_cut_off_by_a_drop_is_not_reported_as_sent(tmp_path, drop: st
         writer.transport.abort()
         await listener.close()
         await bob.shutdown()
+
+
+async def test_disconnect_lets_a_send_that_is_under_way_finish(tmp_path) -> None:
+    # A send that is only waiting for a slow peer must not be reported as
+    # failed because the connection is closed while its frame still gets out.
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob")
+    listener = InboundListener(bob, "127.0.0.1", 0)
+    await listener.start()
+    reader, writer = await asyncio.open_connection(*listener.bound_address())
+    slow = create_identity(provider, "Slow")
+    await perform_initiator_handshake(reader, writer, provider, slow)
+    assert await _until(lambda: slow.peer_id in bob.connections)
+    sends = _flood(bob, slow.peer_id)
+    try:
+        await asyncio.sleep(0.2)
+        waiting = [send for send in sends if not send.done()]
+        assert len(waiting) > 1
+        kept = len(bob.message_history(slow.peer_id, limit=100))
+        closing = asyncio.create_task(bob.disconnect(slow.peer_id))
+        await asyncio.sleep(0.05)
+        # The peer starts reading again and takes everything until EOF.
+        await asyncio.wait_for(reader.read(), timeout=10)
+        await asyncio.wait_for(closing, timeout=5)
+        results = await asyncio.wait_for(
+            asyncio.gather(*waiting, return_exceptions=True), timeout=5
+        )
+        # The send that was under way went out; the ones queued behind it did not.
+        assert not isinstance(results[0], BaseException), results[0]
+        assert all(isinstance(result, OSError) for result in results[1:]), results
+        assert len(bob.message_history(slow.peer_id, limit=100)) == kept + 1
+    finally:
+        writer.transport.abort()
+        await listener.close()
+        await bob.shutdown()

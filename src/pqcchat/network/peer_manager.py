@@ -278,7 +278,8 @@ class PeerManager:
                     # drain() also returns, without an error, when the
                     # connection is dropped while it waits, and the bytes still
                     # buffered are then discarded. Such a frame may never have
-                    # left, so it is not reported as sent.
+                    # left, so it is not reported as sent. A graceful close
+                    # waits for this lock first, so it does not end up here.
                     if connection.writer.is_closing():
                         raise ConnectionError("connection closed while the frame was being sent")
                     return frame
@@ -423,6 +424,16 @@ class PeerManager:
             self.connections.pop(connection.peer_id, None)
         self.database.close_session(connection.session.session_id)
         writer = connection.writer
+        if not abort:
+            # Let a send that is already on its way finish first. Closing under
+            # it would make it fail although its frame may still be flushed.
+            # Senders queued behind it see that the connection is gone.
+            try:
+                async with asyncio.timeout(CLOSE_TIMEOUT_SECONDS):
+                    async with connection.send_lock:
+                        pass
+            except TimeoutError:
+                abort = True
         if abort:
             writer.transport.abort()
         else:
@@ -433,14 +444,16 @@ class PeerManager:
         except TimeoutError:
             # Unsent data and a peer that is not reading: a graceful close
             # would wait for as long as the peer keeps the socket open.
+            LOGGER.warning("Unsent data discarded on close: peer_id=%s", connection.peer_id)
             writer.transport.abort()
         except Exception:
             LOGGER.debug("Connection closed with an error: peer_id=%s", connection.peer_id)
 
     async def shutdown(self) -> None:
+        # Together, so the time to exit does not grow with the number of peers
+        # that are slow to take their last data.
         connections = list(self.connections.values())
-        for connection in connections:
-            await self._close_connection(connection)
+        await asyncio.gather(*(self._close_connection(connection) for connection in connections))
         tasks = list(self._tasks)
         for task in tasks:
             task.cancel()
