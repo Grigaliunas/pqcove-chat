@@ -22,7 +22,10 @@ async def test_handshake_success() -> None:
     bob = create_identity(provider, "Bob")
     server_result = asyncio.Future()
 
+    accepted: list[asyncio.StreamWriter] = []
+
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        accepted.append(writer)
         result = await perform_responder_handshake(reader, writer, provider, alice)
         server_result.set_result(result)
 
@@ -41,6 +44,9 @@ async def test_handshake_success() -> None:
     finally:
         writer.close()
         await writer.wait_closed()
+        # Server.wait_closed() waits for accepted connections from Python 3.12.1.
+        for accepted_writer in accepted:
+            accepted_writer.close()
         server.close()
         await server.wait_closed()
 

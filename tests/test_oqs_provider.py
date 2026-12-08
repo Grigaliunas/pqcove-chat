@@ -29,7 +29,10 @@ async def test_real_pqc_handshake_and_message() -> None:
     assert len(alice.ml_dsa_public) == 1952  # ML-DSA-65 public key size
     responder: asyncio.Future = asyncio.Future()
 
+    accepted_writers: list[asyncio.StreamWriter] = []
+
     async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        accepted_writers.append(writer)
         try:
             responder.set_result(await perform_responder_handshake(reader, writer, provider, bob))
         except Exception as exc:
@@ -54,5 +57,8 @@ async def test_real_pqc_handshake_and_message() -> None:
         assert message.body == "labas"
     finally:
         writer.close()
+        # Server.wait_closed() waits for accepted connections from Python 3.12.1.
+        for accepted_writer in accepted_writers:
+            accepted_writer.close()
         server.close()
         await server.wait_closed()

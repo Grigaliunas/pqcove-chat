@@ -251,3 +251,42 @@ async def test_shutdown_does_not_wait_for_a_peer_that_stops_reading(tmp_path) ->
     finally:
         writer.transport.abort()
         await listener.close()
+
+
+async def test_listener_close_does_not_wait_for_connected_peers(tmp_path) -> None:
+    # Server.wait_closed() waits for accepted connections from Python 3.12.1
+    # and Server.close_clients() only exists from 3.13, so the listener has to
+    # end its own connections or a connected peer keeps the node from exiting.
+    provider = DeterministicFakeCryptoProvider()
+    alice = _node(provider, tmp_path, "Alice")
+    bob = _node(provider, tmp_path, "Bob")
+    listener = InboundListener(bob, "127.0.0.1", 0)
+    await listener.start()
+    host, port = listener.bound_address()
+    try:
+        await connect_once(alice, host, port)
+        assert await _until(lambda: alice.local_identity.peer_id in bob.connections)
+        await asyncio.wait_for(listener.close(), timeout=5)
+        assert await _until(lambda: not bob.connections)
+        assert await _until(lambda: not alice.connections)
+    finally:
+        for node in (alice, bob):
+            await node.shutdown()
+
+
+async def test_listener_close_does_not_wait_for_a_pending_handshake(tmp_path) -> None:
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob")
+    listener = InboundListener(bob, "127.0.0.1", 0)
+    await listener.start()
+    host, port = listener.bound_address()
+    # Connects and then sends nothing, so the handshake stays pending.
+    reader, writer = await asyncio.open_connection(host, port)
+    try:
+        assert await _until(lambda: listener._pending_handshakes == 1)
+        await asyncio.wait_for(listener.close(), timeout=5)
+        assert await _until(reader.at_eof)
+        assert await _until(lambda: listener._pending_handshakes == 0)
+    finally:
+        writer.close()
+        await bob.shutdown()
