@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import sys
 import tomllib
 
 from rich.console import Console
@@ -89,7 +90,10 @@ def test_toml_string_round_trips_awkward_values() -> None:
 
 
 def test_generated_config_survives_awkward_names(tmp_path) -> None:
-    data_dir = tmp_path / 'we"ird dir'
+    # Windows does not allow a double quote in a file name. Its paths contain
+    # backslashes instead, which need the same escaping in the TOML file.
+    dir_name = "we'ird #dir" if sys.platform == "win32" else 'we"ird dir'
+    data_dir = tmp_path / dir_name
     write_default_config(data_dir, display_name='Al"ice \\ Bob', insecure_dev_mode=True)
     config = load_config(data_dir)
     assert config.profile_name == 'Al"ice \\ Bob'
