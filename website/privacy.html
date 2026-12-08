@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="What the PQCove Chat website, Python client and Android testing app do with your data."
+    />
+    <title>Privacy - PQCove Chat</title>
+    <link rel="icon" type="image/png" href="./assets/pqcove-android-icon.png" />
+    <link rel="stylesheet" href="./docs.css" />
+  </head>
+  <body>
+    <header class="topbar" aria-label="Primary navigation">
+      <a class="brand" href="./index.html" aria-label="PQCove Chat home">
+        <span class="brand-mark">PQ</span>
+        <span>PQCove Chat</span>
+      </a>
+      <nav>
+        <a href="./index.html">Home</a>
+        <a href="./download.html">Download</a>
+        <a href="./android.html">Android</a>
+        <a href="./install.html">Install</a>
+        <a href="./client.html">Client</a>
+        <a href="./chat-example.html">Local Chat</a>
+        <a href="./license.html">QGPL</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="page-hero">
+        <div class="wrap">
+          <p class="eyebrow">Privacy</p>
+          <h1>Privacy</h1>
+          <p class="lead">
+            PQCove Chat has no accounts, no central server, and no telemetry.
+            This page describes what the website, the Python client, and the
+            Android testing app do with data.
+          </p>
+          <p class="muted">Last updated: 8 December 2026</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>At a Glance</h2>
+            <p>
+              Messages travel directly between two peers. The project runs no
+              service that could read, store, or forward them.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="panel">
+              <h3>This website</h3>
+              <ul class="facts">
+                <li><strong>Cookies</strong><span>None</span></li>
+                <li><strong>Analytics or tracking scripts</strong><span>None</span></li>
+                <li><strong>Third-party fonts or embeds</strong><span>None</span></li>
+                <li><strong>Forms or sign-up</strong><span>None</span></li>
+                <li><strong>Hosting</strong><span>Vercel</span></li>
+              </ul>
+            </article>
+            <article class="panel">
+              <h3>The applications</h3>
+              <ul class="facts">
+                <li><strong>Accounts</strong><span>None</span></li>
+                <li><strong>Central server or relay</strong><span>None</span></li>
+                <li><strong>Telemetry or crash reports</strong><span>None</span></li>
+                <li><strong>Advertising</strong><span>None</span></li>
+                <li><strong>Where your data lives</strong><span>On your device</span></li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>This Website</h2>
+            <p>
+              The site is a set of static pages. It runs no scripts and stores
+              nothing in your browser.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="panel">
+              <h3>Hosting logs</h3>
+              <p class="muted">
+                The site is hosted by Vercel Inc. Like any web host, Vercel's
+                servers process the technical details your browser sends with
+                each request: IP address, time, the page or file requested, and
+                the browser's user agent. This is needed to deliver the site
+                and protect it from abuse. The project adds no tracking of its
+                own and does not try to identify visitors. See
+                <a href="https://vercel.com/legal/privacy-policy" rel="noopener">Vercel's privacy policy</a>
+                for how Vercel handles this data.
+              </p>
+            </article>
+            <article class="panel">
+              <h3>Downloads and links</h3>
+              <p class="muted">
+                Downloading the ZIP archive, the APK, or a checksum file is an
+                ordinary file request, handled the same way as a page view. No
+                registration is needed. Links to
+                <a href="https://qgpl.org/" rel="noopener">qgpl.org</a> and to the
+                author's website lead to other sites with their own privacy
+                practices.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Python Client</h2>
+            <p>
+              The client connects only to the peers you connect to and the
+              peers that connect to you. It never contacts a project server,
+              and it does not check for updates.
+            </p>
+          </div>
+          <div class="triple-grid">
+            <article class="panel">
+              <h3>Kept on your device</h3>
+              <p class="muted">
+                In the data directory you choose, the client keeps your identity
+                keys, encrypted with your passphrase. For each peer it keeps the
+                peer ID, display name, public keys, fingerprint, last known IP
+                address and port, and when the peer was first and last seen. For
+                each session it keeps the session ID, pairing PIN, and times. For
+                each message it keeps the time, direction, counter, and the
+                encrypted transport data.
+              </p>
+              <p class="muted">
+                Message text is not kept unless you turn history on. If you do,
+                it is stored encrypted with a key derived from your identity
+                keys.
+              </p>
+            </article>
+            <article class="panel">
+              <h3>Seen by your peer</h3>
+              <p class="muted">
+                The person you chat with receives your IP address and port, your
+                display name, your peer ID and public keys, and every message you
+                send them. Their copy of the client keeps the same kind of
+                records about you as yours keeps about them, and nothing stops
+                them from saving what you write.
+              </p>
+            </article>
+            <article class="panel">
+              <h3>Seen on the network</h3>
+              <p class="muted">
+                Message text is encrypted end to end. Someone who can watch the
+                network between you and your peer can still see that your two IP
+                addresses are talking, your peer IDs, public keys, and display
+                names, and when and how much you send.
+              </p>
+            </article>
+          </div>
+          <div class="note" style="margin-top: 18px">
+            To erase everything the client has stored, delete its data
+            directory. Installing the package with <code>pip</code> downloads
+            its dependencies from the Python Package Index, which is run by the
+            Python Software Foundation and not by this project.
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Android Testing App</h2>
+            <p>
+              The APK is a debug build for interface and device testing. It
+              contains no analytics, advertising, or crash-reporting
+              components and does not ask you to sign in.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="panel">
+              <h3>Permissions it requests</h3>
+              <ul class="facts">
+                <li><strong>Internet and network state</strong><span>Direct connections to peers</span></li>
+                <li><strong>Wi-Fi state and local network</strong><span>Showing your device's addresses</span></li>
+                <li><strong>Bluetooth</strong><span>Bluetooth Classic connections</span></li>
+                <li><strong>Location, Android 10 and 11 only</strong><span>Required by Android for Bluetooth scanning</span></li>
+                <li><strong>Notifications and foreground service</strong><span>Keeping a connection open</span></li>
+              </ul>
+            </article>
+            <article class="panel">
+              <h3>Storage</h3>
+              <p class="muted">
+                The app does not read your location: on Android 10 and 11 the
+                system ties Bluetooth scanning to the location permission, and
+                newer versions do not need it. App data stays in the app's own
+                storage and is excluded from Android backups. Uninstalling the
+                app deletes it.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Your Choices and Contact</h2>
+            <p>
+              The applications send the project nothing, so the project holds
+              no copy of your messages, contacts, or keys to hand over,
+              correct, or delete. That data is on your device and under your
+              control.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="panel">
+              <h3>Questions</h3>
+              <p class="muted">
+                For questions about this page, contact the author,
+                <a href="https://sarunasgrigaliunas.lt" rel="author">dr. Šarūnas Grigaliūnas</a>.
+                If a data protection law such as the GDPR applies to you, you
+                also have the right to complain to your data protection
+                authority.
+              </p>
+            </article>
+            <article class="panel">
+              <h3>Changes</h3>
+              <p class="muted">
+                If the website or the applications start handling data
+                differently, this page will be updated and the date at the top
+                will change.
+              </p>
+            </article>
+          </div>
+          <div class="note callout" style="margin-top: 18px">
+            PQCove Chat is a research prototype that has not been independently
+            audited. Do not rely on it for sensitive communications.
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>© 2026 PQCove Chat</span>
+        <span>License: QGPL v3.0</span>
+        <span><a href="./privacy.html">Privacy</a></span>
+        <span>
+          Author:
+          <a href="https://sarunasgrigaliunas.lt" rel="author">dr. Šarūnas Grigaliūnas</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>
