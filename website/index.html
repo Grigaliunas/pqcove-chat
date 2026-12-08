@@ -543,8 +543,8 @@
               <a class="button secondary" href="./android.html">Android Preview</a>
             </div>
             <div class="meta-row" aria-label="Release metadata">
-              <span><strong>Version</strong> 0.2.1</span>
-              <span><strong>Protocol</strong> pqcove/1.0</span>
+              <span><strong>Version</strong> 0.3.0</span>
+              <span><strong>Protocol</strong> pqcove/1.1</span>
               <span><strong>License</strong> QGPL v3.0</span>
               <span><strong>Author</strong> dr. Šarūnas Grigaliūnas</span>
             </div>
@@ -563,16 +563,16 @@
           </div>
           <div class="download-panel">
             <div class="download-card">
-              <h3>PQCove Chat 0.2.1</h3>
+              <h3>PQCove Chat 0.3.0</h3>
               <p>
                 Verify the archive before installing. The checksum below is SHA-256 for
-                <code>pqcove-chat-0.2.1.zip</code>.
+                <code>pqcove-chat-0.3.0.zip</code>.
               </p>
               <div class="actions">
-                <a class="button primary" href="./downloads/pqcove-chat-0.2.1.zip" download>
+                <a class="button primary" href="./downloads/pqcove-chat-0.3.0.zip" download>
                   Download ZIP
                 </a>
-                <a class="button secondary" href="./downloads/pqcove-chat-0.2.1.zip.sha256" download>
+                <a class="button secondary" href="./downloads/pqcove-chat-0.3.0.zip.sha256" download>
                   Download Hash
                 </a>
                 <a
@@ -585,7 +585,7 @@
             </div>
             <div class="checksum">
               <strong>SHA-256</strong>
-              <code class="hash">3b5e2e3e75dc0b88c2853913ff3707d9decd3036928d93259829dfba3a024037</code>
+              <code class="hash">427318316cfbaa3e3c32be10f36ef8b89626b6de431bb5dc37ace930a20360a6</code>
             </div>
           </div>
         </div>
@@ -719,15 +719,26 @@
           <div class="features">
             <article class="feature">
               <h3>Hybrid Handshake</h3>
-              <p>X25519 and ML-KEM-768 combine into directional AES-256-GCM session keys.</p>
+              <p>
+                X25519 and ML-KEM-768 combine into directional AES-256-GCM session keys.
+                Both peers sign the exchange with Ed25519 and ML-DSA-65, and a third
+                message confirms the keys before any chat is accepted.
+              </p>
             </article>
             <article class="feature">
               <h3>Peer Verification</h3>
-              <p>Each session derives a matching 9-digit pairing PIN: <code>XXX-XXX-XXX</code>.</p>
+              <p>
+                Each session derives a matching 9-digit pairing PIN: <code>XXX-XXX-XXX</code>.
+                A commit-and-reveal step keeps either side from steering it, so compare
+                it out of band before trusting a peer.
+              </p>
             </article>
             <article class="feature">
               <h3>Local Storage</h3>
-              <p>Private keys are encrypted at rest with passphrase-based scrypt and AES-GCM.</p>
+              <p>
+                Private keys are encrypted at rest with passphrase-based scrypt and AES-GCM.
+                Message history is off by default and encrypted when you turn it on.
+              </p>
             </article>
             <article class="feature">
               <h3>Open Prototype</h3>
