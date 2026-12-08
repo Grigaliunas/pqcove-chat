@@ -29,9 +29,11 @@ from pqcchat.shell.rendering import (
     render_peers,
     render_status,
     render_system,
+    safe,
     themed_console,
 )
 from pqcchat.shell.theme import ChatTheme, load_theme
+from pqcchat.utils.text import sanitize_text
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,12 @@ COMMANDS: dict[str, CommandSpec] = {
     ),
     "disconnect": CommandSpec(
         "disconnect", "/disconnect <peer-id>", "Disconnect a peer.", peer_arg=True
+    ),
+    "block": CommandSpec(
+        "block", "/block <peer-id>", "Disconnect a peer and refuse it from now on.", peer_arg=True
+    ),
+    "unblock": CommandSpec(
+        "unblock", "/unblock <peer-id>", "Lift a block; the peer returns unverified.", peer_arg=True
     ),
     "theme": CommandSpec("theme", "/theme [name|path]", "Show or switch the client theme."),
     "status": CommandSpec("status", "/status", "Show node status."),
@@ -134,7 +142,7 @@ class PqcoveCompleter(Completer):
 
     def _peer_choices(self) -> list[tuple[str, str]]:
         peers = self.manager.database.list_peers()
-        return [(peer.peer_id, peer.display_name or "peer") for peer in peers]
+        return [(peer.peer_id, sanitize_text(peer.display_name or "peer")) for peer in peers]
 
 
 async def run_interactive_shell(
@@ -224,12 +232,12 @@ async def run_interactive_shell(
                         active_peer = command.args[0]
                         peer = manager.database.get_peer(active_peer)
                         if peer is None:
-                            render_error(console, f"Unknown peer: {active_peer}")
+                            render_error(console, f"Unknown peer: {safe(active_peer)}")
                             active_peer = None
                         else:
                             render_notice(
                                 console,
-                                f"active peer: {peer.display_name or peer.peer_id}",
+                                f"active peer: {safe(peer.display_name or peer.peer_id)}",
                             )
                     elif command.name == "msg":
                         peer_id = command.args[0]
@@ -240,7 +248,7 @@ async def run_interactive_shell(
                         peer_id = command.args[0]
                         peer = manager.database.get_peer(peer_id)
                         if peer is None:
-                            render_error(console, f"Unknown peer: {peer_id}")
+                            render_error(console, f"Unknown peer: {safe(peer_id)}")
                             continue
                         render_notice(console, f"Peer fingerprint:\n{peer.fingerprint}")
                         pairing_pin = _pairing_pin_for_peer(manager, peer_id)
@@ -261,20 +269,28 @@ async def run_interactive_shell(
                         peer_id = command.args[0]
                         pairing_pin = _pairing_pin_for_peer(manager, peer_id)
                         if pairing_pin is None:
-                            render_error(console, f"No pairing PIN for peer: {peer_id}")
+                            render_error(console, f"No pairing PIN for peer: {safe(peer_id)}")
                         else:
                             render_notice(console, f"[pqc_pin]{pairing_pin}[/pqc_pin]")
                     elif command.name == "fingerprint":
                         peer = manager.database.get_peer(command.args[0])
                         if peer is None:
-                            render_error(console, f"Unknown peer: {command.args[0]}")
+                            render_error(console, f"Unknown peer: {safe(command.args[0])}")
                         else:
                             render_notice(console, peer.fingerprint)
                     elif command.name == "history":
-                        render_history(console, manager.database.message_history(command.args[0]))
+                        render_history(console, manager.message_history(command.args[0]))
                     elif command.name == "disconnect":
                         await manager.disconnect(command.args[0])
                         render_notice(console, "disconnected")
+                    elif command.name == "block":
+                        await manager.block_peer(command.args[0])
+                        if active_peer == command.args[0]:
+                            active_peer = None
+                        render_notice(console, "Peer blocked.")
+                    elif command.name == "unblock":
+                        manager.database.unblock_peer(command.args[0])
+                        render_notice(console, "Peer unblocked; it is now unverified.")
                     elif command.name == "theme":
                         current_theme = _switch_theme(
                             console, command.args, data_dir=data_dir, current_theme=current_theme
@@ -283,11 +299,11 @@ async def run_interactive_shell(
                     elif command.name == "status":
                         render_status(console, manager, listen_address)
                     else:
-                        render_error(console, f"Unknown command: /{command.name}")
+                        render_error(console, f"Unknown command: /{safe(command.name)}")
                 except (IndexError, ValueError) as exc:
-                    render_error(console, f"Usage error: {exc}")
+                    render_error(console, f"Usage error: {safe(str(exc))}")
                 except Exception as exc:
-                    render_error(console, f"Error: {exc}")
+                    render_error(console, f"Error: {safe(str(exc))}")
     finally:
         render_task.cancel()
         with suppress(asyncio.CancelledError):
@@ -397,7 +413,7 @@ async def _run_lazy_wizard(
             "[pqc_warning]Peer not marked verified. You can run /verify later.[/pqc_warning]"
         )
     console.print(
-        f"[pqc_system]Lazy selected {escape(connection.session.peer_display_name)}:[/pqc_system] "
+        f"[pqc_system]Lazy selected {safe(connection.session.peer_display_name)}:[/pqc_system] "
         f"[pqc_nick]{connection.peer_id}[/pqc_nick]"
     )
     console.print("[pqc_text]You can type a message immediately.[/pqc_text]")

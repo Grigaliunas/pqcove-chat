@@ -30,10 +30,12 @@ def decode_frame_payload(payload: bytes) -> dict[str, Any]:
     return frame
 
 
-async def read_frame(reader: asyncio.StreamReader) -> dict[str, Any]:
+async def read_frame(
+    reader: asyncio.StreamReader, *, max_size: int = MAX_FRAME_SIZE
+) -> dict[str, Any]:
     header = await reader.readexactly(4)
     length = int.from_bytes(header, "big")
-    if length > MAX_FRAME_SIZE:
+    if length > min(max_size, MAX_FRAME_SIZE):
         raise FrameTooLargeError("frame exceeds maximum payload size")
     payload = await reader.readexactly(length)
     return decode_frame_payload(payload)

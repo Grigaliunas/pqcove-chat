@@ -39,8 +39,13 @@ pqcove init --name Alice --data-dir ./alice --insecure-dev-mode
 ```
 
 Without `--insecure-dev-mode`, initialization requires a working OQS backend.
-Private identity keys are encrypted with a passphrase using scrypt and
-AES-256-GCM.
+Private identity keys are encrypted with a passphrase using scrypt
+(N=2^17, r=8, p=1) and AES-256-GCM. `pqcove init` asks for a passphrase of at
+least 12 characters; several unrelated words work well. Unlocking takes about
+half a second by design. An identity created by an older version is re-encrypted
+at the current cost the first time it is unlocked.
+
+On Linux and macOS the database file is readable only by your account.
 
 ## Run the cove-style client
 
@@ -125,6 +130,22 @@ pqcove pairing-pin <peer-id> --data-dir ./alice
 
 Compare the pairing PIN out of band before trusting a new peer.
 
+The PIN is only meaningful because neither peer can influence it: the connecting
+side commits to a secret random value in its first handshake message and reveals
+it only after the other side has answered, and the PIN is derived from both. An
+attacker in the middle therefore gets a single blind 1-in-a-billion guess per
+connection attempt. If the PINs differ, do not type `YES`.
+
+## Protocol version
+
+PQCove Chat 0.3.0 speaks wire protocol `pqcove/1.1`. It adds a third handshake
+message (`HELLO_CONFIRM`) for key confirmation, binds the responder's signature
+to the initiator's message, and rejects handshake messages with unknown fields.
+ACK, PING and PONG frames are encrypted and authenticated with the session key,
+so nobody on the network path can fake a delivery receipt or keep a dead session
+looking alive. It cannot connect to PQCove Chat 0.2.1 or earlier, which speak
+`pqcove/1.0`; both peers must be updated.
+
 ## Verify peer
 
 ```bash
@@ -134,6 +155,56 @@ pqcove verify <peer-id> --sas --data-dir ./alice
 
 Compare both the fingerprint and pairing PIN out of band. Type `YES` only if
 they match what the other person sees.
+
+## Block a peer
+
+```bash
+pqcove block <peer-id> --data-dir ./alice
+pqcove unblock <peer-id> --data-dir ./alice
+```
+
+Inside the shell, `/block <peer-id>` also drops the peer's open session. A
+blocked peer is refused at the handshake. Unblocking returns it as unverified,
+so it has to be verified again.
+
+## Security and network settings
+
+`pqcove.toml` in the data directory controls who may connect:
+
+```toml
+[security]
+require_verified_peers = false
+allow_unverified_first_contact = true
+
+[network]
+heartbeat_interval_seconds = 30
+```
+
+- With `require_verified_peers = true` or `allow_unverified_first_contact = false`,
+  sessions with peers that are not marked verified are refused. The refused peer
+  is still recorded, so you can check its fingerprint out of band, run
+  `pqcove verify <peer-id>`, and let it connect again.
+- Every `heartbeat_interval_seconds` the node pings each peer and drops one that
+  has been silent for three intervals. Set it to `0` to turn this off.
+
+A node also limits itself to 64 peer sessions and 32 connections that are still
+in the handshake, and gives each handshake 15 seconds to finish.
+
+## Message history
+
+By default message bodies are not kept: `/history` then lists only when each
+message was sent or received. Session keys are discarded when a session ends, so
+those messages cannot be recovered later.
+
+```toml
+[security]
+store_plaintext_history = true
+```
+
+With this setting the body of every message is kept in the database, encrypted
+with a key derived from your identity keys. It can be read only after the
+identity has been unlocked with the passphrase. Bodies that an older version
+stored as plain text are encrypted the next time the node starts.
 
 ## Send messages
 
@@ -185,7 +256,12 @@ theme = "my-theme"
 - The OQS dependency is optional and environment dependent.
 - The development PQC shim is intentionally insecure and must be explicitly enabled.
 - There is no relay, NAT traversal, group chat, file transfer, or multi-device sync.
-- Plaintext history is disabled by default.
+- Message history is disabled by default; when enabled it is encrypted at rest.
+- Peer IDs, public keys, display names, session IDs, message counters and
+  message sizes travel unencrypted. An observer on the network path can see who
+  is talking to whom and when, but not what is said.
+- Chat text and peer names are shown with control characters replaced, so a
+  message cannot repaint the terminal. Line breaks inside a message appear as spaces.
 
 ## License
 

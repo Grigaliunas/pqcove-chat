@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from pqcchat.constants import DEFAULT_PORT
+from pqcchat.utils.toml import toml_string
 
 user_data_dir: Any = None
 try:
@@ -115,8 +116,8 @@ def write_default_config(
         return config_path
     config_path.write_text(
         f"""[profile]
-name = "{display_name}"
-data_dir = "{data_dir}"
+name = {toml_string(display_name)}
+data_dir = {toml_string(str(data_dir))}
 
 [network]
 listen_host = "0.0.0.0"

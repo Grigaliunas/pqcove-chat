@@ -5,6 +5,7 @@ import logging
 import socket
 from collections.abc import Sequence
 
+from pqcchat.constants import MAX_PENDING_HANDSHAKES
 from pqcchat.network.peer_manager import PeerManager
 from pqcchat.protocol.handshake import perform_responder_handshake
 
@@ -12,10 +13,19 @@ LOGGER = logging.getLogger(__name__)
 
 
 class InboundListener:
-    def __init__(self, manager: PeerManager, host: str, port: int) -> None:
+    def __init__(
+        self,
+        manager: PeerManager,
+        host: str,
+        port: int,
+        *,
+        max_pending_handshakes: int = MAX_PENDING_HANDSHAKES,
+    ) -> None:
         self.manager = manager
         self.host = host
         self.port = port
+        self.max_pending_handshakes = max_pending_handshakes
+        self._pending_handshakes = 0
         self.server: asyncio.Server | None = None
 
     async def start(self) -> None:
@@ -38,13 +48,23 @@ class InboundListener:
     ) -> None:
         peername = writer.get_extra_info("peername") or ("unknown", 0)
         remote_host, remote_port = str(peername[0]), int(peername[1])
+        # Anyone who can reach the port can open connections, so the number
+        # that may sit in the (time-limited) handshake at once is bounded.
+        if self._pending_handshakes >= self.max_pending_handshakes:
+            LOGGER.debug("Inbound peer refused, too many pending handshakes: %s", remote_host)
+            writer.close()
+            return
+        self._pending_handshakes += 1
         try:
-            result = await perform_responder_handshake(
-                reader,
-                writer,
-                self.manager.provider,
-                self.manager.local_identity,
-            )
+            try:
+                result = await perform_responder_handshake(
+                    reader,
+                    writer,
+                    self.manager.provider,
+                    self.manager.local_identity,
+                )
+            finally:
+                self._pending_handshakes -= 1
             await self.manager.register_connection(
                 result,
                 reader,

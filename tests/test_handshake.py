@@ -50,7 +50,7 @@ def test_handshake_fails_on_bad_signature() -> None:
     alice = create_identity(provider, "Alice")
     x_pair = provider.generate_x25519_keypair()
     kem_pair = provider.generate_ml_kem_keypair()
-    message = build_hello_init(provider, alice, x_pair, kem_pair)
+    message = build_hello_init(provider, alice, x_pair, kem_pair, b"\x00" * 32)
     message["display_name"] = "Mallory"
     with pytest.raises(HandshakeFailedError):
         verify_handshake_message(provider, message)

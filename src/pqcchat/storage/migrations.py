@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS messages (
     counter INTEGER NOT NULL,
     ciphertext BLOB NOT NULL,
     plaintext_optional BLOB,
+    body_encrypted BLOB,
     created_at TEXT NOT NULL,
     received_at TEXT
 );
