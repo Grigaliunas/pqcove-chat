@@ -45,7 +45,14 @@ least 12 characters; several unrelated words work well. Unlocking takes about
 half a second by design. An identity created by an older version is re-encrypted
 at the current cost the first time it is unlocked.
 
-On Linux and macOS the database file is readable only by your account.
+The database keeps your peer list, message metadata and pairing PINs unencrypted,
+so PQCove keeps other ordinary accounts on the computer out of it. On Linux and
+macOS the database file gets mode 600. On Windows it gets an access control list
+for your account, SYSTEM and Administrators, with nothing inherited from the
+parent folder. A data directory that PQCove creates is restricted the same way.
+One that already existed is left as it is, and only the database file inside it
+is restricted. See [Known limitations](#known-limitations) for what this does
+not cover on Windows.
 
 ## Run the cove-style client
 
@@ -269,6 +276,18 @@ theme = "my-theme"
   is talking to whom and when, but not what is said.
 - Chat text and peer names are shown with control characters replaced, so a
   message cannot repaint the terminal. Line breaks inside a message appear as spaces.
+- On Windows the protection of the database file has these limits:
+  - SYSTEM and members of the Administrators group can still read the database.
+  - In a data directory that already existed, the temporary journal file that
+    SQLite writes during a change takes that folder's access rules, not the
+    database's. If other people use the computer, use a directory that PQCove
+    created or one inside your user profile.
+  - A database in a folder you share with other accounts on purpose becomes
+    unreadable to them the next time PQCove opens it.
+  - An automated test checks the entries of the access control list. Nobody has
+    tested it by signing in as a second account.
+- On a volume without access control, such as FAT32 or exFAT, the database file
+  cannot be restricted on any system, and PQCove does not warn about it.
 
 ## License
 
