@@ -32,13 +32,13 @@
           <p class="eyebrow">Client</p>
           <h1>Cove-Style CLI</h1>
           <p class="lead">
-            PQCove 0.2.1 adds a faster, friendlier Python terminal client with
-            slash commands, TAB autocomplete, a bottom status bar, a chat-style
-            help walkthrough, PQCove ASCII art on launch, the /lazy quick
-            connection flow, and configurable themes.
+            PQCove Chat 0.3.0 includes a fast, friendly Python terminal client
+            with slash commands, TAB autocomplete, a bottom status bar, a
+            chat-style help walkthrough, PQCove ASCII art on launch, the /lazy
+            quick connection flow, and configurable themes.
           </p>
           <div class="actions">
-            <a class="button primary" href="./downloads/pqcove-chat-0.2.1.zip" download>
+            <a class="button primary" href="./downloads/pqcove-chat-0.3.0.zip" download>
               Download ZIP
             </a>
             <a class="button secondary" href="./chat-example.html">Two-IP Example</a>
@@ -67,6 +67,11 @@ pqcove client --listen 0.0.0.0:7443 --data-dir ./alice --insecure-dev-mode</code
 pqcove client --listen 0.0.0.0:7444 --connect 192.168.1.20:7443 --data-dir ./bob --insecure-dev-mode</code></pre>
             </article>
           </div>
+          <div class="note" style="margin-top: 18px">
+            <code>pqcove init</code> asks for a passphrase of at least 12
+            characters; several unrelated words work well. It protects the
+            identity keys, and you enter it each time the client starts.
+          </div>
         </div>
       </section>
 
@@ -90,6 +95,9 @@ pqcove client --listen 0.0.0.0:7444 --connect 192.168.1.20:7443 --data-dir ./bob
 /msg &lt;peer-id&gt; &lt;message&gt;
 /pin &lt;peer-id&gt;
 /verify &lt;peer-id&gt;
+/block &lt;peer-id&gt;
+/unblock &lt;peer-id&gt;
+/history &lt;peer-id&gt;
 /theme [name|path]
 /quit</code></pre>
             </article>
@@ -180,6 +188,7 @@ pqcove client --theme-file my-theme.toml</code></pre>
       <div class="wrap">
         <span>© 2026 PQCove Chat</span>
         <span>License: QGPL v3.0</span>
+        <span><a href="./privacy.html">Privacy</a></span>
         <span>
           Author:
           <a href="https://sarunasgrigaliunas.lt" rel="author">dr. Šarūnas Grigaliūnas</a>
