@@ -290,3 +290,31 @@ async def test_listener_close_does_not_wait_for_a_pending_handshake(tmp_path) ->
     finally:
         writer.close()
         await bob.shutdown()
+
+
+@pytest.mark.parametrize("drop", ["disconnect", "shutdown"])
+async def test_send_cut_off_by_a_drop_is_not_reported_as_sent(tmp_path, drop: str) -> None:
+    # Dropping a connection ends a blocked drain() without an error. A send
+    # that was still waiting there must fail and must not be kept as sent.
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob")
+    listener, writer, peer_id = await _peer_that_stops_reading(provider, bob)
+    sends = _flood(bob, peer_id)
+    try:
+        await asyncio.sleep(0.2)
+        blocked = [send for send in sends if not send.done()]
+        assert blocked
+        kept = len(bob.message_history(peer_id, limit=100))
+        if drop == "disconnect":
+            await asyncio.wait_for(bob.disconnect(peer_id), timeout=5)
+        else:
+            await asyncio.wait_for(bob.shutdown(), timeout=5)
+        results = await asyncio.wait_for(
+            asyncio.gather(*blocked, return_exceptions=True), timeout=5
+        )
+        assert all(isinstance(result, OSError) for result in results), results
+        assert len(bob.message_history(peer_id, limit=100)) == kept
+    finally:
+        writer.transport.abort()
+        await listener.close()
+        await bob.shutdown()

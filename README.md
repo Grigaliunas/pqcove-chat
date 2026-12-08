@@ -191,7 +191,8 @@ A node also limits itself to 64 peer sessions and 32 connections that are still
 in the handshake, and gives each handshake 15 seconds to finish. A peer that
 keeps its connection open but stops reading is dropped: a send that cannot be
 handed to the network within 30 seconds fails, and the heartbeat drops such a
-peer sooner.
+peer sooner. A message that was still waiting to leave when its connection was
+dropped is reported as failed and is not kept in the history.
 
 ## Message history
 
