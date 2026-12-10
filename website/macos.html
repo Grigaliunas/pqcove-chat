@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="PQCove for Mac: a peer-to-peer chat with hybrid post-quantum encryption. Version 1.0.0 is in App Review for the Mac App Store."
+    />
+    <title>PQCove for Mac</title>
+    <link rel="icon" type="image/png" href="./assets/pqcove-logo.png" />
+    <link rel="apple-touch-icon" href="./assets/pqcove-logo.png" />
+    <link rel="stylesheet" href="./docs.css" />
+  </head>
+  <body>
+    <header class="topbar" aria-label="Primary navigation">
+      <a class="brand" href="./index.html" aria-label="PQCove Chat home">
+        <img class="brand-mark" src="./assets/pqcove-logo.png" alt="" width="40" height="40" />
+        <span>PQCove Chat</span>
+      </a>
+      <nav>
+        <a href="./index.html">Home</a>
+        <a href="./download.html">Download</a>
+        <a href="./ios.html">iOS</a>
+        <a href="./android.html">Android</a>
+        <a href="./install.html">Install</a>
+        <a href="./client.html">Client</a>
+        <a href="./license.html">QGPL</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="page-hero">
+        <div class="wrap">
+          <div class="app-id">
+            <img
+              class="app-icon mac"
+              src="./assets/macos/pqcove-mac-icon.png"
+              alt=""
+              width="84"
+              height="84"
+            />
+            <p class="eyebrow">In App Review · Mac App Store</p>
+          </div>
+          <h1>PQCove for Mac</h1>
+          <p class="lead">
+            A native macOS app that connects two devices directly over your
+            local network. No account, no phone number, and no server: messages
+            are encrypted end to end with hybrid post-quantum cryptography.
+          </p>
+          <p class="muted">
+            Version 1.0.0 was submitted to Apple on 10 December 2026 and is
+            waiting for review. It is not available to download yet.
+          </p>
+          <div class="actions">
+            <a class="button secondary" href="./download.html">All downloads</a>
+            <a class="button secondary" href="./ios.html">iOS app</a>
+            <a class="button secondary" href="./privacy.html#macos">Privacy</a>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>How it works</h2>
+            <p>
+              The Mac app is built from the same sources as the iOS app and
+              speaks wire protocol <code>pqcove/1.1</code>, the protocol of the
+              iOS app and the Python client 0.3.0.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="panel">
+              <h3>Connect and verify</h3>
+              <p class="muted">
+                Create an identity on the Mac, then connect to a peer by its
+                address or pick one that announces itself on your network. Both
+                devices show the same 9-digit pairing PIN and a key
+                fingerprint. Compare them in person or on a call you trust
+                before you mark the peer as verified.
+              </p>
+            </article>
+            <article class="panel">
+              <h3>Encryption</h3>
+              <ul class="facts">
+                <li><strong>Key agreement</strong><span>X25519 + ML-KEM-768</span></li>
+                <li><strong>Signatures</strong><span>Ed25519 + ML-DSA-65</span></li>
+                <li><strong>Messages</strong><span>AES-256-GCM, HKDF keys</span></li>
+                <li><strong>Library</strong><span>Apple CryptoKit</span></li>
+              </ul>
+            </article>
+            <article class="panel">
+              <h3>A Mac window</h3>
+              <p class="muted">
+                Conversations, Connect, and Security sit in a sidebar, with the
+                chat beside them. New Chat and Security Settings are in the
+                menu bar, Return sends a message, and the Dock icon shows the
+                number of unread messages.
+              </p>
+            </article>
+            <article class="panel">
+              <h3>Try it on one Mac</h3>
+              <p class="muted">
+                Open Connect and start the local echo peer. It creates a second
+                identity inside the app and runs the real handshake,
+                verification, and encrypted chat without a second device.
+              </p>
+            </article>
+            <article class="note callout">
+              <strong>Good to know:</strong> both devices must be on the same
+              network and PQCove must be running. Quitting it, closing its
+              window, or the Mac going to sleep closes the connections. PQCove
+              is a research prototype that has not been independently audited.
+              Do not rely on it alone for high-risk communication.
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Application screenshots</h2>
+            <p>As submitted for the Mac App Store listing.</p>
+          </div>
+          <div class="screenshot-grid wide">
+            <figure class="app-shot">
+              <img
+                src="./assets/macos/pqcove-mac-chat.jpg"
+                alt="PQCove Mac window with a sidebar of conversations and an encrypted chat with a verified peer"
+                width="1600"
+                height="1000"
+                loading="lazy"
+              />
+              <figcaption>Chat — end-to-end encrypted messages with a verified peer.</figcaption>
+            </figure>
+            <figure class="app-shot">
+              <img
+                src="./assets/macos/pqcove-mac-verify.jpg"
+                alt="PQCove Mac peer verification sheet showing the pairing PIN and key fingerprint"
+                width="1600"
+                height="1000"
+                loading="lazy"
+              />
+              <figcaption>Verify — pairing PIN and fingerprint to compare out of band.</figcaption>
+            </figure>
+            <figure class="app-shot">
+              <img
+                src="./assets/macos/pqcove-mac-connect.jpg"
+                alt="PQCove Mac connect screen with peer address, listening port, and local network announcement"
+                width="1600"
+                height="1000"
+                loading="lazy"
+              />
+              <figcaption>Connect — peer address, listening port, and nearby peers.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="release-card">
+            <div>
+              <span class="testing-badge">In App Review</span>
+              <h3>PQCove 1.0.0 for macOS</h3>
+              <p class="muted">
+                Submitted to the Mac App Store, where it will be free. Until
+                Apple approves it there is nothing to download. The iOS app is
+                already on the App Store.
+              </p>
+              <div class="actions">
+                <a class="button secondary" href="./ios.html">iOS app</a>
+              </div>
+            </div>
+            <ul class="facts">
+              <li><strong>Version</strong><span>1.0.0</span></li>
+              <li><strong>Status</strong><span>In App Review</span></li>
+              <li><strong>Requires</strong><span>macOS 26.0 or later</span></li>
+              <li><strong>Price</strong><span>Free</span></li>
+              <li><strong>Protocol</strong><span>pqcove/1.1</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>© 2026 PQCove Chat</span>
+        <span>License: <a href="./license.html" rel="license">QGPL v3.0</a></span>
+        <span><a href="./privacy.html">Privacy</a></span>
+        <span>
+          Author:
+          <a href="https://sarunasgrigaliunas.lt" rel="author">dr. Šarūnas Grigaliūnas</a>
+        </span>
+        <p class="trademark">
+          Apple, the Apple logo, iPhone, iPad, Mac, and macOS are trademarks of
+          Apple Inc., registered in the U.S. and other countries and regions.
+          App Store and Mac App Store are service marks of Apple Inc.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -7,22 +7,41 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0ACCBC36F6BBFC0F4105E077 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50DA82121BFC83D352C6F37D /* Theme.swift */; };
 		13E41859E6C2C453D89C1001 /* SecurityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58E2FD95E51D3F200D00E2BD /* SecurityView.swift */; };
 		1B49799477762611446F77B6 /* VerifyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 713F5A0879564059AE97FA68 /* VerifyView.swift */; };
+		2E92F0571F1E0408A538DBB0 /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAA987890943D29D0F7FA9BB /* Platform.swift */; };
 		39B3565DE009C31D8D3D9671 /* Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 349B2C25F8E9D25ED49B49CF /* Storage.swift */; };
+		39DBBD2C36F69B83F28416F9 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9D31CF3A4869481299D18D0 /* OnboardingView.swift */; };
+		47601BD166F30A7A139DAC54 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2514B05C102D85B5AB6A2E66 /* Assets.xcassets */; };
 		4AB337CE0E4444BE834339CC /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9D31CF3A4869481299D18D0 /* OnboardingView.swift */; };
+		4B4C734911BA6AD8060EC306 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C68076768089A3655320EF31 /* PrivacyInfo.xcprivacy */; };
+		4D12FF6DC2FD3922018CE110 /* PQCoveApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFF5A3436D69547FCA53B242 /* PQCoveApp.swift */; };
+		4E5AC08793C9242883C2C282 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E82923AFDD487973886F0F4 /* AppModel.swift */; };
+		4F874944295D6A453C43FD14 /* PeerDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 871D4BDAD7BC0035CE045890 /* PeerDetailView.swift */; };
+		5D2E5DE1E13E0D3BCF6869FC /* ChatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 614AE29FD61181DE135EF9F8 /* ChatsView.swift */; };
 		6079602E911E4C8F3A954FE8 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4E585497153B37469502B57 /* ChatView.swift */; };
 		679BC3BF03741AB92B733C83 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E82923AFDD487973886F0F4 /* AppModel.swift */; };
 		6D910BE7607132F2D7006CB9 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDD032267EF657A79E9F91C7 /* ConnectView.swift */; };
 		9D3C0F3E4120FC6FD7D3B56E /* ChatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 614AE29FD61181DE135EF9F8 /* ChatsView.swift */; };
+		A18CA68A4FEFD707F3370BB4 /* PQCoveKit in Frameworks */ = {isa = PBXBuildFile; productRef = 6D7908886B1D545C2A7222F5 /* PQCoveKit */; };
+		A2F9D4DEAF2C64B84F7AC89D /* LocalAddresses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 924EA9E22A751F1C3681CAE4 /* LocalAddresses.swift */; };
+		A7F0DBBDAF4230541BA7C708 /* Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 349B2C25F8E9D25ED49B49CF /* Storage.swift */; };
+		AE97CBF1D3B4A0CEF3220B8A /* SecurityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58E2FD95E51D3F200D00E2BD /* SecurityView.swift */; };
 		B2FD0A7DF8B1FA07B47C2096 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C68076768089A3655320EF31 /* PrivacyInfo.xcprivacy */; };
+		B62837E19E7C61C0F0914F1A /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4E585497153B37469502B57 /* ChatView.swift */; };
 		B7803DCDEB5F908C309DBAF9 /* PeerDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 871D4BDAD7BC0035CE045890 /* PeerDetailView.swift */; };
+		BFC2616CDF99F0A5FA4D1B18 /* ConnectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDD032267EF657A79E9F91C7 /* ConnectView.swift */; };
 		C178F885B74A72B83229EF96 /* PQCoveKit in Frameworks */ = {isa = PBXBuildFile; productRef = A956C0975B2427AC169EA0DA /* PQCoveKit */; };
 		C3781829C0C98C7962792436 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50DA82121BFC83D352C6F37D /* Theme.swift */; };
 		C3D6735A2803F172A8E1E561 /* LocalAddresses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 924EA9E22A751F1C3681CAE4 /* LocalAddresses.swift */; };
 		CD2E3144537D02AEF9318635 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = F125931CB17ED86A1FF96091 /* Models.swift */; };
+		CEB845ABD8FB171555F36198 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = F125931CB17ED86A1FF96091 /* Models.swift */; };
 		DA2B00643783FBC5B3DEE39A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2514B05C102D85B5AB6A2E66 /* Assets.xcassets */; };
+		E0DDBF492CF40092C4039571 /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAA987890943D29D0F7FA9BB /* Platform.swift */; };
+		E7094F37D95FC5237AF8ADF0 /* VerifyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 713F5A0879564059AE97FA68 /* VerifyView.swift */; };
 		F173454E42467389E8909BF8 /* PQCoveApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFF5A3436D69547FCA53B242 /* PQCoveApp.swift */; };
+		F19687BC853C33BC44C03D20 /* MacMainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBCBF5BBAAF2E8DC374EEED1 /* MacMainView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -30,8 +49,10 @@
 		2514B05C102D85B5AB6A2E66 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		349B2C25F8E9D25ED49B49CF /* Storage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Storage.swift; sourceTree = "<group>"; };
 		50DA82121BFC83D352C6F37D /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		574F78EC5F45E255F8033FFA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		58E2FD95E51D3F200D00E2BD /* SecurityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurityView.swift; sourceTree = "<group>"; };
 		614AE29FD61181DE135EF9F8 /* ChatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatsView.swift; sourceTree = "<group>"; };
+		6F30692F524F770B99A6D686 /* PQCoveMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PQCoveMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		713F5A0879564059AE97FA68 /* VerifyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VerifyView.swift; sourceTree = "<group>"; };
 		871D4BDAD7BC0035CE045890 /* PeerDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeerDetailView.swift; sourceTree = "<group>"; };
 		924EA9E22A751F1C3681CAE4 /* LocalAddresses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAddresses.swift; sourceTree = "<group>"; };
@@ -39,7 +60,10 @@
 		9E82923AFDD487973886F0F4 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		AFF5A3436D69547FCA53B242 /* PQCoveApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PQCoveApp.swift; sourceTree = "<group>"; };
 		B1F4D2F70ABAAEB5CF579475 /* PQCove.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PQCove.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BBCBF5BBAAF2E8DC374EEED1 /* MacMainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacMainView.swift; sourceTree = "<group>"; };
 		C68076768089A3655320EF31 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		CA3F34266A3EB97996B4C9AE /* PQCove.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PQCove.entitlements; sourceTree = "<group>"; };
+		CAA987890943D29D0F7FA9BB /* Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Platform.swift; sourceTree = "<group>"; };
 		EDD032267EF657A79E9F91C7 /* ConnectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectView.swift; sourceTree = "<group>"; };
 		F125931CB17ED86A1FF96091 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		F4E585497153B37469502B57 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
@@ -47,6 +71,14 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		1A96288CE5E60CC4BB61C76F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A18CA68A4FEFD707F3370BB4 /* PQCoveKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4FEE555D497E97B1DD14AC89 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -73,6 +105,7 @@
 			isa = PBXGroup;
 			children = (
 				B1F4D2F70ABAAEB5CF579475 /* PQCove.app */,
+				6F30692F524F770B99A6D686 /* PQCoveMac.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -96,6 +129,7 @@
 				EDD032267EF657A79E9F91C7 /* ConnectView.swift */,
 				F9D31CF3A4869481299D18D0 /* OnboardingView.swift */,
 				871D4BDAD7BC0035CE045890 /* PeerDetailView.swift */,
+				CAA987890943D29D0F7FA9BB /* Platform.swift */,
 				58E2FD95E51D3F200D00E2BD /* SecurityView.swift */,
 				50DA82121BFC83D352C6F37D /* Theme.swift */,
 				713F5A0879564059AE97FA68 /* VerifyView.swift */,
@@ -134,13 +168,44 @@
 			children = (
 				9BAC9CC4D85F1510ABEE7612 /* Packages */,
 				0A38C710A9E0B2DB39A7859D /* PQCove */,
+				F206C1F6EA1E784214FE925A /* PQCoveMac */,
 				1C7D69EDEB1959FEE5E75D21 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		F206C1F6EA1E784214FE925A /* PQCoveMac */ = {
+			isa = PBXGroup;
+			children = (
+				574F78EC5F45E255F8033FFA /* Info.plist */,
+				BBCBF5BBAAF2E8DC374EEED1 /* MacMainView.swift */,
+				CA3F34266A3EB97996B4C9AE /* PQCove.entitlements */,
+			);
+			path = PQCoveMac;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		3DB6BF076F3AF27C3ABCC933 /* PQCoveMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 983532D15C42CFFFDE1E7403 /* Build configuration list for PBXNativeTarget "PQCoveMac" */;
+			buildPhases = (
+				E8ED7B41C818F62982DFC6AC /* Sources */,
+				F2FE6CA7ACAA2C1E832A9956 /* Resources */,
+				1A96288CE5E60CC4BB61C76F /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PQCoveMac;
+			packageProductDependencies = (
+				6D7908886B1D545C2A7222F5 /* PQCoveKit */,
+			);
+			productName = PQCoveMac;
+			productReference = 6F30692F524F770B99A6D686 /* PQCoveMac.app */;
+			productType = "com.apple.product-type.application";
+		};
 		7C2E5CB80B8D36E4529E593C /* PQCove */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 09121D7E6A43738AC0547EC6 /* Build configuration list for PBXNativeTarget "PQCove" */;
@@ -170,6 +235,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					3DB6BF076F3AF27C3ABCC933 = {
+						DevelopmentTeam = 4JCG68HRT2;
+						ProvisioningStyle = Automatic;
+					};
 					7C2E5CB80B8D36E4529E593C = {
 						DevelopmentTeam = 4JCG68HRT2;
 						ProvisioningStyle = Automatic;
@@ -194,6 +263,7 @@
 			projectRoot = "";
 			targets = (
 				7C2E5CB80B8D36E4529E593C /* PQCove */,
+				3DB6BF076F3AF27C3ABCC933 /* PQCoveMac */,
 			);
 		};
 /* End PBXProject section */
@@ -205,6 +275,15 @@
 			files = (
 				DA2B00643783FBC5B3DEE39A /* Assets.xcassets in Resources */,
 				B2FD0A7DF8B1FA07B47C2096 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F2FE6CA7ACAA2C1E832A9956 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				47601BD166F30A7A139DAC54 /* Assets.xcassets in Resources */,
+				4B4C734911BA6AD8060EC306 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -224,6 +303,7 @@
 				4AB337CE0E4444BE834339CC /* OnboardingView.swift in Sources */,
 				F173454E42467389E8909BF8 /* PQCoveApp.swift in Sources */,
 				B7803DCDEB5F908C309DBAF9 /* PeerDetailView.swift in Sources */,
+				2E92F0571F1E0408A538DBB0 /* Platform.swift in Sources */,
 				13E41859E6C2C453D89C1001 /* SecurityView.swift in Sources */,
 				39B3565DE009C31D8D3D9671 /* Storage.swift in Sources */,
 				C3781829C0C98C7962792436 /* Theme.swift in Sources */,
@@ -231,9 +311,53 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E8ED7B41C818F62982DFC6AC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4E5AC08793C9242883C2C282 /* AppModel.swift in Sources */,
+				B62837E19E7C61C0F0914F1A /* ChatView.swift in Sources */,
+				5D2E5DE1E13E0D3BCF6869FC /* ChatsView.swift in Sources */,
+				BFC2616CDF99F0A5FA4D1B18 /* ConnectView.swift in Sources */,
+				A2F9D4DEAF2C64B84F7AC89D /* LocalAddresses.swift in Sources */,
+				F19687BC853C33BC44C03D20 /* MacMainView.swift in Sources */,
+				CEB845ABD8FB171555F36198 /* Models.swift in Sources */,
+				39DBBD2C36F69B83F28416F9 /* OnboardingView.swift in Sources */,
+				4D12FF6DC2FD3922018CE110 /* PQCoveApp.swift in Sources */,
+				4F874944295D6A453C43FD14 /* PeerDetailView.swift in Sources */,
+				E0DDBF492CF40092C4039571 /* Platform.swift in Sources */,
+				AE97CBF1D3B4A0CEF3220B8A /* SecurityView.swift in Sources */,
+				A7F0DBBDAF4230541BA7C708 /* Storage.swift in Sources */,
+				0ACCBC36F6BBFC0F4105E077 /* Theme.swift in Sources */,
+				E7094F37D95FC5237AF8ADF0 /* VerifyView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
+		15C946A5F3E4E30DF4170E25 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = PQCoveMac/PQCove.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PQCoveMac/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.pqcove.chat;
+				PRODUCT_NAME = PQCove;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
 		4ACCD769BD6E0157166B2D28 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -289,12 +413,12 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
@@ -350,16 +474,38 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 6.0;
 			};
 			name = Release;
+		};
+		CA0AF64498C1C028FE6AA114 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = PQCoveMac/PQCove.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PQCoveMac/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.pqcove.chat;
+				PRODUCT_NAME = PQCove;
+				SDKROOT = macosx;
+			};
+			name = Debug;
 		};
 		CAC140387FB1C09E4AFABC53 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -422,6 +568,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		983532D15C42CFFFDE1E7403 /* Build configuration list for PBXNativeTarget "PQCoveMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CA0AF64498C1C028FE6AA114 /* Debug */,
+				15C946A5F3E4E30DF4170E25 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -432,6 +587,10 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		6D7908886B1D545C2A7222F5 /* PQCoveKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PQCoveKit;
+		};
 		A956C0975B2427AC169EA0DA /* PQCoveKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = PQCoveKit;

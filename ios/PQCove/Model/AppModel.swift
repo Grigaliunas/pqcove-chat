@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import PQCoveKit
-import UIKit
 
 /// Forwards the node's trust questions to the app model on the main actor.
 private struct TrustBridge: PeerTrustStore {
@@ -151,7 +150,7 @@ final class AppModel {
     }
 
     /// Looks for other PQCove peers announced on the local network. Started
-    /// from the Connect tab, so iOS asks for local-network access in context.
+    /// from the Connect screen, so the system asks for local-network access in context.
     func startDiscovery() {
         guard let node else { return }
         Task { await node.startBrowsing() }
@@ -302,6 +301,12 @@ final class AppModel {
     /// suspended, so bring the listener back if the user had it on.
     func becameActive() {
         refreshLocalAddresses()
+        #if os(macOS)
+        // A Mac app keeps running while the Mac is locked, when the keychain
+        // and the protected files refuse writes. Store what that left unsaved.
+        savePeers()
+        saveHistory()
+        #endif
         guard wantsListening else { return }
         switch listenerStatus {
         case .listening, .starting: break
@@ -451,10 +456,9 @@ final class AppModel {
                 counter: incoming.counter,
                 fromVerifiedPeer: verified
             ))
-            if openChatPeerID != incoming.peerID {
-                unread[incoming.peerID, default: 0] += 1
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-            }
+            let isOnScreen = openChatPeerID == incoming.peerID
+            if !isOnScreen { unread[incoming.peerID, default: 0] += 1 }
+            Platform.messageArrived(unread: !isOnScreen)
         case .acknowledged(let peerID, let sessionID, let counter):
             if let index = messages[peerID]?.lastIndex(where: { $0.sessionID == sessionID && $0.counter == counter }) {
                 messages[peerID]![index].state = .acknowledged

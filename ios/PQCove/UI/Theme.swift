@@ -1,6 +1,5 @@
 import PQCoveKit
 import SwiftUI
-import UIKit
 
 extension Color {
     static let brandNavy = Color("BrandNavy")
@@ -24,7 +23,7 @@ struct AvatarView: View {
                     Circle()
                         .fill(.green)
                         .frame(width: size * 0.28, height: size * 0.28)
-                        .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 2))
+                        .overlay(Circle().stroke(Color.surface, lineWidth: 2))
                 }
             }
             .accessibilityHidden(true)
@@ -68,7 +67,7 @@ struct CopyableValue: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Button {
-                    UIPasteboard.general.string = value
+                    Platform.copy(value)
                     copied = true
                 } label: {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")

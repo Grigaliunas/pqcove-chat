@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: org.pqcove
   deploymentTarget:
     iOS: "26.0"
+    macOS: "26.0"
   createIntermediateGroups: true
   generateEmptyDirectories: false
 settings:
@@ -62,11 +63,71 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: NO
+  # The Mac app is built from the same sources. It shares the bundle ID with
+  # the iOS app, so both belong to one App Store record (universal purchase).
+  PQCoveMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: PQCove
+        excludes:
+          - "**/._*"
+          - "**/.DS_Store"
+          - Resources/Info.plist
+      - path: PQCoveMac
+        excludes:
+          - "**/._*"
+          - "**/.DS_Store"
+    dependencies:
+      - package: PQCoveKit
+    info:
+      path: PQCoveMac/Info.plist
+      properties:
+        CFBundleDisplayName: PQCove
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Same answer and the same reason as for the iOS target.
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.social-networking
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: © 2026 Dr. Šarūnas Grigaliūnas. Quantum General Public License (QGPL) 3.0.
+        NSLocalNetworkUsageDescription: PQCove connects directly to other PQCove devices on your local network to exchange end-to-end encrypted messages.
+        NSBonjourServices:
+          - _pqcove._tcp
+    entitlements:
+      path: PQCoveMac/PQCove.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        # Dial a peer, and accept a peer that dials this Mac.
+        com.apple.security.network.client: true
+        com.apple.security.network.server: true
+        # Gives the app the data protection keychain, as on iOS.
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)org.pqcove.chat
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.pqcove.chat
+        PRODUCT_NAME: PQCove
+        # Build numbers count separately for each platform in App Store Connect.
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: YES
+        GENERATE_INFOPLIST_FILE: NO
 schemes:
   PQCove:
     build:
       targets:
         PQCove: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  PQCoveMac:
+    build:
+      targets:
+        PQCoveMac: all
     run:
       config: Debug
     archive:
