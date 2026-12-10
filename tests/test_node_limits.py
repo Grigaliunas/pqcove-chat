@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import socket
 from typing import Any
 
 import pytest
@@ -202,6 +203,36 @@ def _flood(node, peer_id: str) -> list[asyncio.Task[Any]]:
     return [asyncio.create_task(node.send_message(peer_id, "x" * 1_000_000)) for _ in range(12)]
 
 
+def _pin_socket_buffers(node, peer_id: str, writer: asyncio.StreamWriter) -> None:
+    """Fix the size of both kernel buffers of the connection to the peer.
+
+    Left to itself Linux can still enlarge the send buffer of a connection
+    whose peer has stopped reading, so a write that was blocked a moment ago
+    gets out after all.
+    """
+    sending = node.connections[peer_id].writer.get_extra_info("socket")
+    sending.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 64 * 1024)
+    receiving = writer.get_extra_info("socket")
+    receiving.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 64 * 1024)
+
+
+async def _until_stalled(
+    node, peer_id: str, sends: list[asyncio.Task[Any]], *, seconds: float = 5
+) -> bool:
+    """Wait until the buffers are full and nothing has left for a while."""
+    transport = node.connections[peer_id].writer.transport
+    seen: tuple[int, int] | None = None
+    unchanged = 0
+    for _ in range(int(seconds / 0.02)):
+        state = (transport.get_write_buffer_size(), sum(send.done() for send in sends))
+        unchanged = unchanged + 1 if state == seen and state[0] > 0 else 0
+        if unchanged >= 15:
+            return True
+        seen = state
+        await asyncio.sleep(0.02)
+    return False
+
+
 async def _assert_released(node, peer_id: str, sends: list[asyncio.Task[Any]]) -> None:
     assert await _until(lambda: peer_id not in node.connections, seconds=5)
     results = await asyncio.wait_for(asyncio.gather(*sends, return_exceptions=True), timeout=5)
@@ -299,9 +330,13 @@ async def test_send_cut_off_by_a_drop_is_not_reported_as_sent(tmp_path, drop: st
     provider = DeterministicFakeCryptoProvider()
     bob = _node(provider, tmp_path, "Bob")
     listener, writer, peer_id = await _peer_that_stops_reading(provider, bob)
+    # A send that is still getting out when the connection is closed
+    # gracefully is allowed to finish. Only one that can no longer move is cut
+    # off, so the test has to be sure the sends it looks at are of that kind.
+    _pin_socket_buffers(bob, peer_id, writer)
     sends = _flood(bob, peer_id)
     try:
-        await asyncio.sleep(0.2)
+        assert await _until_stalled(bob, peer_id, sends)
         blocked = [send for send in sends if not send.done()]
         assert blocked
         kept = len(bob.message_history(peer_id, limit=100))
