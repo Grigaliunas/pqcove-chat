@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="PQCove for iPhone and iPad: a peer-to-peer chat with hybrid post-quantum encryption. Free on the App Store."
+    />
+    <meta name="apple-itunes-app" content="app-id=6844547647" />
+    <title>PQCove for iPhone and iPad</title>
+    <link rel="icon" type="image/png" href="./assets/pqcove-android-icon.png" />
+    <link rel="stylesheet" href="./docs.css" />
+  </head>
+  <body>
+    <header class="topbar" aria-label="Primary navigation">
+      <a class="brand" href="./index.html" aria-label="PQCove Chat home">
+        <span class="brand-mark">PQ</span>
+        <span>PQCove Chat</span>
+      </a>
+      <nav>
+        <a href="./index.html">Home</a>
+        <a href="./download.html">Download</a>
+        <a href="./android.html">Android</a>
+        <a href="./install.html">Install</a>
+        <a href="./client.html">Client</a>
+        <a href="./license.html">QGPL</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="page-hero">
+        <div class="wrap">
+          <div class="app-id">
+            <img
+              class="app-icon"
+              src="./assets/ios/pqcove-ios-icon.png"
+              alt=""
+              width="72"
+              height="72"
+            />
+            <p class="eyebrow">Now on the App Store</p>
+          </div>
+          <h1>PQCove for iPhone and iPad</h1>
+          <p class="lead">
+            A native iOS app that connects two devices directly over your local
+            network. No account, no phone number, and no server: messages are
+            encrypted end to end with hybrid post-quantum cryptography.
+          </p>
+          <div class="actions">
+            <a
+              class="store-badge"
+              href="https://apps.apple.com/app/pqcove/id6844547647"
+              rel="noopener"
+            >
+              <img
+                src="./assets/app-store-badge.svg"
+                alt="Download on the App Store"
+                width="138"
+                height="46"
+              />
+            </a>
+            <a class="button secondary" href="./download.html">All downloads</a>
+            <a class="button secondary" href="./privacy.html#ios">Privacy</a>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>How it works</h2>
+            <p>
+              The app speaks wire protocol <code>pqcove/1.1</code>, the same
+              protocol as the Python client 0.3.0, so an iPhone and a computer
+              can chat with each other.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="panel">
+              <h3>Connect and verify</h3>
+              <p class="muted">
+                Create an identity on the device, then connect to a peer by its
+                address or pick one that announces itself on your network. Both
+                devices show the same 9-digit pairing PIN and a key
+                fingerprint. Compare them in person or on a call you trust
+                before you mark the peer as verified.
+              </p>
+            </article>
+            <article class="panel">
+              <h3>Encryption</h3>
+              <ul class="facts">
+                <li><strong>Key agreement</strong><span>X25519 + ML-KEM-768</span></li>
+                <li><strong>Signatures</strong><span>Ed25519 + ML-DSA-65</span></li>
+                <li><strong>Messages</strong><span>AES-256-GCM, HKDF keys</span></li>
+                <li><strong>Library</strong><span>Apple CryptoKit</span></li>
+              </ul>
+            </article>
+            <article class="panel">
+              <h3>Try it on one device</h3>
+              <p class="muted">
+                Open Connect and start the local echo peer. It creates a second
+                identity inside the app and runs the real handshake,
+                verification, and encrypted chat without a second device.
+              </p>
+            </article>
+            <article class="note callout">
+              <strong>Good to know:</strong> both devices must be on the same
+              network and PQCove must be open on screen, because iOS closes
+              connections soon after you leave the app. PQCove is a research
+              prototype that has not been independently audited. Do not rely on
+              it alone for high-risk communication.
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Application screenshots</h2>
+            <p>From the App Store listing, shown on iPhone.</p>
+          </div>
+          <div class="screenshot-grid">
+            <figure class="app-shot">
+              <img
+                src="./assets/ios/pqcove-ios-chat.jpg"
+                alt="PQCove iOS conversation with the local echo peer, marked connected and verified"
+                width="643"
+                height="1398"
+                loading="lazy"
+              />
+              <figcaption>Chat — end-to-end encrypted messages with a verified peer.</figcaption>
+            </figure>
+            <figure class="app-shot">
+              <img
+                src="./assets/ios/pqcove-ios-verify.jpg"
+                alt="PQCove iOS peer verification screen showing the pairing PIN and key fingerprint"
+                width="643"
+                height="1398"
+                loading="lazy"
+              />
+              <figcaption>Verify — pairing PIN and fingerprint to compare out of band.</figcaption>
+            </figure>
+            <figure class="app-shot">
+              <img
+                src="./assets/ios/pqcove-ios-connect.jpg"
+                alt="PQCove iOS connect screen with peer address, listening port, and local network announcement"
+                width="643"
+                height="1398"
+                loading="lazy"
+              />
+              <figcaption>Connect — peer address, listening port, and nearby peers.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="release-card">
+            <div>
+              <h3>PQCove 1.0.0 for iOS</h3>
+              <p class="muted">
+                Free on the App Store for iPhone and iPad. Installation and
+                updates are handled by Apple, so there is no file to verify by
+                hand.
+              </p>
+              <div class="actions">
+                <a
+                  class="store-badge"
+                  href="https://apps.apple.com/app/pqcove/id6844547647"
+                  rel="noopener"
+                >
+                  <img
+                    src="./assets/app-store-badge.svg"
+                    alt="Download on the App Store"
+                    width="138"
+                    height="46"
+                    loading="lazy"
+                  />
+                </a>
+              </div>
+            </div>
+            <ul class="facts">
+              <li><strong>Version</strong><span>1.0.0</span></li>
+              <li><strong>Requires</strong><span>iOS or iPadOS 26.0 or later</span></li>
+              <li><strong>Size</strong><span>About 3.6 MB</span></li>
+              <li><strong>Price</strong><span>Free</span></li>
+              <li><strong>Protocol</strong><span>pqcove/1.1</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <span>© 2026 PQCove Chat</span>
+        <span>License: <a href="./license.html" rel="license">QGPL v3.0</a></span>
+        <span><a href="./privacy.html">Privacy</a></span>
+        <span>
+          Author:
+          <a href="https://sarunasgrigaliunas.lt" rel="author">dr. Šarūnas Grigaliūnas</a>
+        </span>
+        <p class="trademark">
+          Apple, the Apple logo, iPhone, and iPad are trademarks of Apple Inc.,
+          registered in the U.S. and other countries and regions. App Store is a
+          service mark of Apple Inc.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

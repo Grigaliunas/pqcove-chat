@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="What the PQCove Chat website, Python client and Android testing app do with your data."
+      content="What the PQCove Chat website, Python client, iOS app and Android testing app do with your data."
     />
     <title>Privacy - PQCove Chat</title>
     <link rel="icon" type="image/png" href="./assets/pqcove-android-icon.png" />
@@ -20,6 +20,7 @@
       <nav>
         <a href="./index.html">Home</a>
         <a href="./download.html">Download</a>
+        <a href="./ios.html">iOS</a>
         <a href="./android.html">Android</a>
         <a href="./install.html">Install</a>
         <a href="./client.html">Client</a>
@@ -35,10 +36,10 @@
           <h1>Privacy</h1>
           <p class="lead">
             PQCove Chat has no accounts, no central server, and no telemetry.
-            This page describes what the website, the Python client, and the
-            Android testing app do with data.
+            This page describes what the website, the Python client, the iOS
+            app, and the Android testing app do with data.
           </p>
-          <p class="muted">Last updated: 8 December 2026</p>
+          <p class="muted">Last updated: 10 December 2026</p>
         </div>
       </section>
 
@@ -105,9 +106,9 @@
                 Downloading the ZIP archive, the APK, or a checksum file is an
                 ordinary file request, handled the same way as a page view. No
                 registration is needed. Links to
-                <a href="https://qgpl.org/" rel="noopener">qgpl.org</a> and to the
-                author's website lead to other sites with their own privacy
-                practices.
+                <a href="https://qgpl.org/" rel="noopener">qgpl.org</a>, the App
+                Store, and the author's website lead to other sites with their
+                own privacy practices.
               </p>
             </article>
           </div>
@@ -167,6 +168,52 @@
             directory. Installing the package with <code>pip</code> downloads
             its dependencies from the Python Package Index, which is run by the
             Python Software Foundation and not by this project.
+          </div>
+        </div>
+      </section>
+
+      <section id="ios">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>iOS App</h2>
+            <p>
+              PQCove for iPhone and iPad has no account or sign-in and
+              contains no analytics, advertising, or tracking. Its privacy
+              manifest declares that no data is collected.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="panel">
+              <h3>Permissions it requests</h3>
+              <ul class="facts">
+                <li><strong>Local network</strong><span>Direct connections to peers and finding nearby ones</span></li>
+              </ul>
+              <p class="muted" style="margin-top: 14px">
+                When "Announce on local network" is on, the app advertises its
+                display name and listening port to devices on the same network
+                so a peer can find it. It asks for no other permission.
+              </p>
+            </article>
+            <article class="panel">
+              <h3>Storage</h3>
+              <p class="muted">
+                Identity private keys are kept in the device keychain and are
+                never synced or backed up. Known peers and settings stay in the
+                app's own protected storage and are excluded from backups.
+                Message history is off by default: messages are held in memory
+                and disappear when you close the app. If you turn history on,
+                it is stored encrypted with a key kept in the keychain. You can
+                delete your identity and all data in the app, and deleting the
+                app removes its data.
+              </p>
+            </article>
+          </div>
+          <div class="note" style="margin-top: 18px">
+            The app is distributed through the App Store. Apple handles the
+            download and updates under
+            <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple's privacy policy</a>,
+            and may share crash and usage statistics with the developer only if
+            you have agreed to that in your device settings.
           </div>
         </div>
       </section>
@@ -248,7 +295,7 @@
     <footer>
       <div class="wrap">
         <span>© 2026 PQCove Chat</span>
-        <span>License: QGPL v3.0</span>
+        <span>License: <a href="./license.html" rel="license">QGPL v3.0</a></span>
         <span><a href="./privacy.html">Privacy</a></span>
         <span>
           Author:
