@@ -1,6 +1,7 @@
 import PQCoveKit
 import SwiftUI
 
+#if os(iOS)
 struct ChatsView: View {
     @Environment(AppModel.self) private var model
 
@@ -57,8 +58,9 @@ struct ChatsView: View {
         }
     }
 }
+#endif
 
-private struct PolicySummary: View {
+struct PolicySummary: View {
     let name: String
     let settings: AppSettings
 
@@ -88,9 +90,10 @@ private struct PolicySummary: View {
     }
 }
 
-private struct ConversationRow: View {
+struct ConversationRow: View {
     @Environment(AppModel.self) private var model
     let peer: PeerRecord
+    var avatarSize: CGFloat = 44
 
     var body: some View {
         let connected = model.connections[peer.peerID] != nil
@@ -98,7 +101,7 @@ private struct ConversationRow: View {
         let unread = model.unread[peer.peerID] ?? 0
 
         HStack(spacing: 12) {
-            AvatarView(peer: peer, online: connected)
+            AvatarView(peer: peer, online: connected, size: avatarSize)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(peer.name)

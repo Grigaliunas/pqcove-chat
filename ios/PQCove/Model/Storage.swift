@@ -24,11 +24,19 @@ enum Keychain {
     private static let service = "org.pqcove.chat"
 
     private static func query(_ account: String) -> [String: Any] {
-        [
+        let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
+        #if os(macOS)
+        // The Mac has two keychains. Only the data protection keychain, the
+        // one iOS has, honours the accessibility class set in `write`; the
+        // older file-based keychain would ignore it.
+        return query.merging([kSecUseDataProtectionKeychain as String: true]) { $1 }
+        #else
+        return query
+        #endif
     }
 
     static func read(_ account: String) throws -> Data? {
@@ -100,8 +108,8 @@ enum IdentityStore {
     }
 }
 
-/// Files in Application Support, encrypted by iOS while the device is locked
-/// and excluded from backups.
+/// Files in Application Support, encrypted by the system while the device is
+/// locked and excluded from backups. On a Mac this is the app's sandbox container.
 struct FileStore {
     let directory: URL
 

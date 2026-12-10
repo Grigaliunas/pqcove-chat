@@ -21,7 +21,7 @@ struct VerifyView: View {
                 }
             }
             .navigationTitle("Verify peer")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Later") { dismiss() }
@@ -131,7 +131,9 @@ struct VerifyView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                 }
+                #if os(iOS)
                 .listSectionSpacing(12)
+                #endif
 
                 Section {
                     Button("They do not match", role: .destructive) { showingMismatch = true }
@@ -140,6 +142,7 @@ struct VerifyView: View {
                 }
             }
         }
+        .formStyle(.grouped)
         .confirmationDialog(
             "The PIN or fingerprint does not match",
             isPresented: $showingMismatch,

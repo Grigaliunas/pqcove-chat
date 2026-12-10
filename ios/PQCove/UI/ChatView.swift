@@ -3,7 +3,6 @@ import SwiftUI
 
 struct ChatView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let peerID: String
 
     @State private var draft = ""
@@ -15,7 +14,8 @@ struct ChatView: View {
             content(peer: peer)
         } else {
             ContentUnavailableView("Peer removed", systemImage: "person.slash")
-                .onAppear { dismiss() }
+                // Leaves the conversation: pops it on iOS, clears the selection on the Mac.
+                .onAppear { model.chatPath.removeAll { $0 == peerID } }
         }
     }
 
@@ -45,9 +45,15 @@ struct ChatView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             composer(peer: peer, connected: connection != nil)
         }
+        #if os(macOS)
+        .navigationTitle(peer.name)
+        .navigationSubtitle(subtitle(peer: peer, connected: connection != nil))
+        #else
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.hidden, for: .tabBar)
+        #endif
         .toolbar {
+            #if os(iOS)
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 1) {
                     Text(peer.name).font(.headline).lineLimit(1)
@@ -57,6 +63,7 @@ struct ChatView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+            #endif
             ToolbarItem(placement: .primaryAction) {
                 Button("Peer details", systemImage: "info.circle") { showingDetails = true }
             }
@@ -70,6 +77,7 @@ struct ChatView: View {
                         }
                     }
             }
+            .sheetSize()
         }
         .onAppear { model.openChatPeerID = peerID }
         .onDisappear { if model.openChatPeerID == peerID { model.openChatPeerID = nil } }
@@ -105,18 +113,23 @@ struct ChatView: View {
             } else {
                 HStack(alignment: .bottom, spacing: 10) {
                     TextField("Message", text: $draft, axis: .vertical)
+                        .textFieldStyle(.plain)
                         .lineLimit(1...5)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
-                        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 20))
+                        .background(Color.secondarySurface, in: .rect(cornerRadius: 20))
                         .focused($composerFocused)
-                    Button {
-                        model.send(draft, to: peerID)
-                        draft = ""
-                    } label: {
+                        #if os(macOS)
+                        // Return sends; Option-Return starts a new line.
+                        .onSubmit(sendDraft)
+                        .onAppear { composerFocused = true }
+                        #endif
+                    Button(action: sendDraft) {
                         Image(systemName: "arrow.up.circle.fill")
-                            .font(.system(size: 34))
+                            .font(.system(size: Self.sendButtonSize))
                     }
+                    .buttonStyle(.borderless)
+                    .tint(.accentColor)
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityLabel("Send")
                 }
@@ -125,6 +138,21 @@ struct ChatView: View {
             }
         }
         .background(.bar)
+    }
+
+    #if os(macOS)
+    private static let sendButtonSize: CGFloat = 28
+    #else
+    private static let sendButtonSize: CGFloat = 34
+    #endif
+
+    private func sendDraft() {
+        guard !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        model.send(draft, to: peerID)
+        draft = ""
+        #if os(macOS)
+        composerFocused = true
+        #endif
     }
 }
 
@@ -213,7 +241,7 @@ private struct MessageBubble: View {
                 .padding(.vertical, 9)
                 .foregroundStyle(message.outgoing ? .white : .primary)
                 .background(
-                    message.outgoing ? Color.bubbleOutgoing : Color(.secondarySystemBackground),
+                    message.outgoing ? Color.bubbleOutgoing : Color.secondarySurface,
                     in: .rect(cornerRadius: 18)
                 )
             HStack(spacing: 4) {
@@ -233,9 +261,16 @@ private struct MessageBubble: View {
             .padding(.horizontal, 6)
         }
         .frame(maxWidth: .infinity, alignment: message.outgoing ? .trailing : .leading)
-        .padding(message.outgoing ? .leading : .trailing, 48)
+        .padding(message.outgoing ? .leading : .trailing, Self.sideMargin)
         .accessibilityElement(children: .combine)
     }
+
+    /// Room left on the far side of a bubble; more in a wide Mac window.
+    #if os(macOS)
+    private static let sideMargin: CGFloat = 140
+    #else
+    private static let sideMargin: CGFloat = 48
+    #endif
 
     private var stateSymbol: String {
         switch message.state {

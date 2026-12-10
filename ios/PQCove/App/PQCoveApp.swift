@@ -5,11 +5,24 @@ struct PQCoveApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {
+        #if os(macOS)
+        // One window: closing it quits the app, which ends every session and,
+        // with history off, forgets the messages, as the app says it does.
+        Window("PQCove", id: "main") {
+            RootView()
+                .environment(model)
+                .task { model.start() }
+                .frame(minWidth: 720, minHeight: 480)
+        }
+        .defaultSize(width: 980, height: 680)
+        .commands { AppCommands(model: model) }
+        #else
         WindowGroup {
             RootView()
                 .environment(model)
                 .task { model.start() }
         }
+        #endif
     }
 }
 
@@ -34,18 +47,25 @@ struct RootView: View {
                 )
             }
         }
+        #if os(iOS)
         .overlay {
             // Keeps conversations out of the app switcher snapshot.
             if scenePhase != .active, model.phase == .ready {
                 PrivacyCover()
             }
         }
+        #else
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
+            model.becameActive()
+        }
+        #endif
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.becameActive() }
         }
     }
 }
 
+#if os(iOS)
 private struct PrivacyCover: View {
     var body: some View {
         ZStack {
@@ -64,6 +84,7 @@ private struct PrivacyCover: View {
     }
 }
 
+/// The three tabs of the iOS app. The Mac app has `MainView` in MacMainView.swift.
 struct MainView: View {
     @Environment(AppModel.self) private var model
 
@@ -83,22 +104,45 @@ struct MainView: View {
                 SecurityView()
             }
         }
-        .sheet(isPresented: Binding(
-            get: { model.verifyingPeerID != nil },
-            set: { if !$0 { model.verifyingPeerID = nil } }
-        )) {
-            if let peerID = model.verifyingPeerID {
-                VerifyView(peerID: peerID)
+        .mainOverlays()
+    }
+}
+#endif
+
+extension View {
+    /// What both main views show above their content: the verification sheet
+    /// and the notice banner.
+    func mainOverlays() -> some View {
+        modifier(MainOverlays())
+    }
+}
+
+private struct MainOverlays: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: Binding(
+                get: { model.verifyingPeerID != nil },
+                set: { if !$0 { model.verifyingPeerID = nil } }
+            )) {
+                if let peerID = model.verifyingPeerID {
+                    VerifyView(peerID: peerID)
+                        .sheetSize()
+                }
             }
-        }
-        .overlay(alignment: .top) {
-            if let notice = model.notice {
-                NoticeBanner(notice: notice)
-                    .padding(.horizontal)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+            .overlay(alignment: .top) {
+                if let notice = model.notice {
+                    NoticeBanner(notice: notice)
+                        #if os(macOS)
+                        .frame(maxWidth: 520)
+                        .padding(.top, 8)
+                        #endif
+                        .padding(.horizontal)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
             }
-        }
-        .animation(.snappy, value: model.notice)
+            .animation(.snappy, value: model.notice)
     }
 }
 
@@ -121,6 +165,7 @@ private struct NoticeBanner: View {
                         model.verifyingPeerID = peerID
                     }
                     .font(.footnote.weight(.semibold))
+                    .buttonStyle(.borderless)
                     .padding(.top, 4)
                 }
             }
@@ -132,7 +177,9 @@ private struct NoticeBanner: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: 32, height: 32)
+                    .contentShape(.rect)
             }
+            .buttonStyle(.borderless)
             .accessibilityLabel("Dismiss")
         }
         .padding(12)

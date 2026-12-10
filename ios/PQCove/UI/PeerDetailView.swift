@@ -20,7 +20,7 @@ struct PeerDetailView: View {
             }
         }
         .navigationTitle("Peer details")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
     }
 
     private func form(peer: PeerRecord) -> some View {
@@ -94,11 +94,9 @@ struct PeerDetailView: View {
             if !peer.isDemo {
                 Section {
                     TextField("Host or IP address", text: $host)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
+                        .addressInput()
                     TextField("Port", text: $port)
-                        .keyboardType(.numberPad)
+                        .numberInput()
                     Button("Save address") { saveEndpoint() }
                         .disabled(!endpointIsValid)
                     if peer.lastHost != nil {
@@ -121,6 +119,7 @@ struct PeerDetailView: View {
                 }
             }
         }
+        .formStyle(.grouped)
         .onAppear {
             host = peer.lastHost ?? ""
             port = peer.lastPort.map(String.init) ?? ""

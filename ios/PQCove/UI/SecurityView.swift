@@ -31,7 +31,13 @@ struct SecurityView: View {
                     } header: {
                         Text("Your identity")
                     } footer: {
+                        #if os(macOS)
+                        // A Time Machine backup holds the keychain file, but
+                        // these items are sealed to this Mac's hardware.
+                        Text("Peers compare this fingerprint with what their device shows for you. The private keys stay in this Mac's keychain and work on this Mac only; they are never shown, copied, synced or sent.")
+                        #else
                         Text("Peers compare this fingerprint with what their device shows for you. The private keys stay in this device's keychain; they are never shown, copied, backed up or sent.")
+                        #endif
                     }
                 }
 
@@ -87,6 +93,7 @@ struct SecurityView: View {
                     Text("Removes your keys, peers and messages from this device. Peers who verified you will see a different identity if you create a new one.")
                 }
             }
+            .formStyle(.grouped)
             .navigationTitle("Security")
             .alert("Display name", isPresented: $renaming) {
                 TextField("Display name", text: $newName)
@@ -202,8 +209,9 @@ private struct AboutView: View {
                 Text("Licence")
             }
         }
+        .formStyle(.grouped)
         .navigationTitle("About")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
     }
 }
 
@@ -223,7 +231,11 @@ private struct PrivacyView: View {
                 Label("Your identity keys, in the keychain, readable only while the device is unlocked.", systemImage: "key")
                 Label("The peers you met: name, public keys, trust state and last address.", systemImage: "person.2")
                 Label("Message history, only if you turn it on, encrypted with a key in the keychain.", systemImage: "tray.full")
+                #if os(macOS)
+                Label("The files are left out of Time Machine backups, and the keychain items cannot be used on another Mac. Deleting your identity under Security removes all of it.", systemImage: "trash")
+                #else
                 Label("None of this is included in backups. Deleting your identity under Security removes all of it.", systemImage: "trash")
+                #endif
             }
             .font(.footnote)
             Section("What a peer and the network can see") {
@@ -232,7 +244,8 @@ private struct PrivacyView: View {
             }
             .font(.footnote)
         }
+        .formStyle(.grouped)
         .navigationTitle("Privacy")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
     }
 }

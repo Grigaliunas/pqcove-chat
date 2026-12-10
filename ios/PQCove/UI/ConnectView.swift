@@ -27,19 +27,35 @@ struct ConnectView: View {
         NavigationStack {
             Form {
                 Section {
+                    #if os(macOS)
+                    // A Mac form shows the title as a label beside the field.
+                    TextField("Address", text: $address, prompt: Text("Peer IP address or hostname"))
+                        .addressInput()
+                        .focused($focused, equals: .address)
+                        .onSubmit(connect)
+                    #else
                     TextField("Peer IP address or hostname", text: $address)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
+                        .addressInput()
                         .submitLabel(.go)
                         .focused($focused, equals: .address)
                         .onSubmit(connect)
+                    #endif
                     LabeledContent("Port") {
-                        TextField("7443", text: $port)
-                            .keyboardType(.numberPad)
+                        TextField("Port", text: $port, prompt: Text("7443"))
+                            .labelsHidden()
+                            .numberInput()
                             .multilineTextAlignment(.trailing)
                             .focused($focused, equals: .port)
                     }
+                    #if os(macOS)
+                    HStack {
+                        Spacer()
+                        if model.isConnecting { ProgressView().controlSize(.small) }
+                        Button("Connect", action: connect)
+                            .buttonStyle(.borderedProminent)
+                            .disabled(endpoint == nil || model.isConnecting)
+                    }
+                    #else
                     Button(action: connect) {
                         HStack {
                             Text("Connect")
@@ -48,6 +64,7 @@ struct ConnectView: View {
                         }
                     }
                     .disabled(endpoint == nil || model.isConnecting)
+                    #endif
                 } header: {
                     Text("Connect to a peer")
                 } footer: {
@@ -78,10 +95,12 @@ struct ConnectView: View {
                         }
                     }
                     LabeledContent("Listening port") {
-                        TextField("7443", text: $listenPort)
-                            .keyboardType(.numberPad)
+                        TextField("Listening port", text: $listenPort, prompt: Text("7443"))
+                            .labelsHidden()
+                            .numberInput()
                             .multilineTextAlignment(.trailing)
                             .focused($focused, equals: .listenPort)
+                            .onSubmit(applyListenPort)
                             .onChange(of: focused) { _, field in
                                 if field != .listenPort { applyListenPort() }
                             }
@@ -90,7 +109,11 @@ struct ConnectView: View {
                 } header: {
                     Text("This device")
                 } footer: {
+                    #if os(macOS)
+                    Text("While this is on, a peer can connect to the address above. PQCove works while it is running; quitting it, or the Mac going to sleep, closes the connections.")
+                    #else
                     Text("While this is on, a peer can connect to the address above. PQCove works while it is open on screen; iOS closes connections soon after you leave the app.")
+                    #endif
                 }
 
                 Section {
@@ -103,12 +126,23 @@ struct ConnectView: View {
                         }
                     }
                     ForEach(model.discovered) { peer in
+                        #if os(macOS)
+                        LabeledContent {
+                            Button("Connect") {
+                                Task { await model.connect(discovered: peer) }
+                            }
+                            .disabled(model.isConnecting)
+                        } label: {
+                            Label(peer.name, systemImage: "dot.radiowaves.left.and.right")
+                        }
+                        #else
                         Button {
                             Task { await model.connect(discovered: peer) }
                         } label: {
                             Label(peer.name, systemImage: "dot.radiowaves.left.and.right")
                         }
                         .disabled(model.isConnecting)
+                        #endif
                     }
                 } header: {
                     Text("Nearby peers")
@@ -145,13 +179,23 @@ struct ConnectView: View {
                     Text("Starts a second, throw-away peer inside the app that answers every message. It uses the real handshake and encryption over the loopback interface, and is removed when you stop it or close the app.")
                 }
             }
+            .formStyle(.grouped)
             .navigationTitle("Connect")
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
+                #if os(macOS)
+                // The Mac has no pull to refresh.
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Refresh addresses", systemImage: "arrow.clockwise") {
+                        model.refreshLocalAddresses()
+                    }
+                }
+                #else
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Done") { focused = nil }
                 }
+                #endif
             }
             .refreshable { model.refreshLocalAddresses() }
             .onAppear {
