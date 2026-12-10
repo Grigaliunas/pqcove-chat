@@ -52,14 +52,11 @@ a {
 }
 
 .brand-mark {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 1px solid rgb(98 215 203 / 62%);
-  border-radius: 8px;
-  color: var(--teal);
-  font-weight: 820;
+  display: block;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgb(98 215 203 / 34%);
+  border-radius: 10px;
 }
 
 nav {

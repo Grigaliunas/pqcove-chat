@@ -8,7 +8,8 @@
       content="PQCove Chat is a peer-to-peer messenger with hybrid post-quantum encryption. Get the iOS app on the App Store, download the Python package, or preview the Mac app and the Android testing build."
     />
     <title>PQCove Chat</title>
-    <link rel="icon" type="image/png" href="./assets/pqcove-android-icon.png" />
+    <link rel="icon" type="image/png" href="./assets/pqcove-logo.png" />
+    <link rel="apple-touch-icon" href="./assets/pqcove-logo.png" />
     <style>
       :root {
         color-scheme: dark;
@@ -66,17 +67,15 @@
         align-items: center;
         gap: 12px;
         font-weight: 760;
+        text-decoration: none;
       }
 
       .brand-mark {
-        display: grid;
-        width: 34px;
-        height: 34px;
-        place-items: center;
-        border: 1px solid rgb(98 215 203 / 62%);
-        border-radius: 8px;
-        color: var(--teal);
-        font-weight: 820;
+        display: block;
+        width: 40px;
+        height: 40px;
+        border: 1px solid rgb(98 215 203 / 34%);
+        border-radius: 10px;
       }
 
       nav {
@@ -541,7 +540,7 @@
   <body>
     <header class="topbar" aria-label="Primary navigation">
       <a class="brand" href="#top" aria-label="PQCove Chat home">
-        <span class="brand-mark">PQ</span>
+        <img class="brand-mark" src="./assets/pqcove-logo.png" alt="" width="40" height="40" />
         <span>PQCove Chat</span>
       </a>
       <nav>
