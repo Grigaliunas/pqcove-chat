@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="What the PQCove Chat website, Python client, iOS app and Android testing app do with your data."
+      content="What the PQCove Chat website, Python client, iOS app, Mac app and Android testing app do with your data."
     />
     <title>Privacy - PQCove Chat</title>
     <link rel="icon" type="image/png" href="./assets/pqcove-android-icon.png" />
@@ -21,6 +21,7 @@
         <a href="./index.html">Home</a>
         <a href="./download.html">Download</a>
         <a href="./ios.html">iOS</a>
+        <a href="./macos.html">macOS</a>
         <a href="./android.html">Android</a>
         <a href="./install.html">Install</a>
         <a href="./client.html">Client</a>
@@ -37,7 +38,7 @@
           <p class="lead">
             PQCove Chat has no accounts, no central server, and no telemetry.
             This page describes what the website, the Python client, the iOS
-            app, and the Android testing app do with data.
+            app, the Mac app, and the Android testing app do with data.
           </p>
           <p class="muted">Last updated: 10 December 2026</p>
         </div>
@@ -214,6 +215,56 @@
             <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple's privacy policy</a>,
             and may share crash and usage statistics with the developer only if
             you have agreed to that in your device settings.
+          </div>
+        </div>
+      </section>
+
+      <section id="macos">
+        <div class="wrap">
+          <div class="section-head">
+            <h2>Mac App</h2>
+            <p>
+              PQCove for Mac is the same app as on iPhone and iPad. It has no
+              account or sign-in and contains no analytics, advertising, or
+              tracking, and its privacy manifest declares that no data is
+              collected. It is in App Review and not yet available.
+            </p>
+          </div>
+          <div class="grid">
+            <article class="panel">
+              <h3>Permissions it requests</h3>
+              <ul class="facts">
+                <li><strong>Local network</strong><span>Direct connections to peers and finding nearby ones</span></li>
+                <li><strong>App Sandbox</strong><span>Incoming and outgoing network connections only</span></li>
+              </ul>
+              <p class="muted" style="margin-top: 14px">
+                When "Announce on local network" is on, the app advertises its
+                display name and listening port to devices on the same network
+                so a peer can find it. The sandbox gives it no access to your
+                files, contacts, camera, or microphone.
+              </p>
+            </article>
+            <article class="panel">
+              <h3>Storage</h3>
+              <p class="muted">
+                Identity private keys are kept in the Mac's keychain, are not
+                synced, and cannot be used on another Mac. Known peers and
+                settings stay in the app's sandbox container and are left out
+                of Time Machine backups. Message history is off by default:
+                messages are held in memory and disappear when you quit the
+                app. If you turn history on, it is stored encrypted with a key
+                kept in the keychain. You can delete your identity and all data
+                in the app. Do that before you remove the app, because macOS
+                can leave an app's data and keychain items behind.
+              </p>
+            </article>
+          </div>
+          <div class="note" style="margin-top: 18px">
+            The app will be distributed through the Mac App Store. Apple
+            handles the download and updates under
+            <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple's privacy policy</a>,
+            and may share crash and usage statistics with the developer only if
+            you have agreed to that in your Mac's settings.
           </div>
         </div>
       </section>

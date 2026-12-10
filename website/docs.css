@@ -345,6 +345,14 @@ pre {
   gap: 18px;
 }
 
+.screenshot-grid.wide {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.screenshot-grid.wide .app-shot:first-child {
+  grid-column: 1 / -1;
+}
+
 .app-shot {
   margin: 0;
   overflow: hidden;
@@ -397,6 +405,13 @@ pre {
   height: 72px;
   border: 1px solid var(--line);
   border-radius: 16px;
+}
+
+.app-icon.mac {
+  width: 84px;
+  height: 84px;
+  border: 0;
+  border-radius: 0;
 }
 
 .release-card .facts {
@@ -456,7 +471,8 @@ footer .wrap {
   }
 
   .release-card,
-  .screenshot-grid {
+  .screenshot-grid,
+  .screenshot-grid.wide {
     grid-template-columns: 1fr;
   }
 
