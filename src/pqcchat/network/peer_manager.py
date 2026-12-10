@@ -137,6 +137,11 @@ class PeerManager:
             established_at=result.session.established_at.isoformat(),
             verified_at_start=result.session.verified_at_start,
         )
+        # Keep nothing of a frame in the transport once drain() has returned.
+        # With the default limits it returns while up to 64 KiB is still
+        # buffered in this process, and dropping the peer discards that, so a
+        # frame could be reported as sent although part of it never left.
+        writer.transport.set_write_buffer_limits(high=0)
         connection = PeerConnection(
             peer_id=result.remote_identity.peer_id,
             reader=reader,
@@ -275,11 +280,13 @@ class PeerManager:
                         raise ConnectionError("connection is closed")
                     frame = seal()
                     await write_frame(connection.writer, frame)
-                    # drain() also returns, without an error, when the
-                    # connection is dropped while it waits, and the bytes still
-                    # buffered are then discarded. Such a frame may never have
-                    # left, so it is not reported as sent. A graceful close
-                    # waits for this lock first, so it does not end up here.
+                    # drain() has returned, so the transport holds none of the
+                    # frame any more (see register_connection). It also
+                    # returns, without an error, when the connection is dropped
+                    # while it waits, and the bytes still buffered are then
+                    # discarded. Such a frame may never have left, so it is not
+                    # reported as sent. A graceful close waits for this lock
+                    # first, so it does not end up here.
                     if connection.writer.is_closing():
                         raise ConnectionError("connection closed while the frame was being sent")
                     return frame
