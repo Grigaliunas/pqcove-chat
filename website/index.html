@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="PQCove Chat is a peer-to-peer messenger with hybrid post-quantum encryption. Download the Python package or preview the Android testing build."
+      content="PQCove Chat is a peer-to-peer messenger with hybrid post-quantum encryption. Get the iOS app on the App Store, download the Python package, or preview the Android testing build."
     />
     <title>PQCove Chat</title>
     <link rel="icon" type="image/png" href="./assets/pqcove-android-icon.png" />
@@ -372,6 +372,38 @@
         color: var(--muted);
       }
 
+      .store-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 16px;
+        margin-top: 22px;
+        color: var(--muted);
+        font-size: 0.94rem;
+      }
+
+      .store-badge {
+        display: inline-flex;
+        border-radius: 8px;
+        transition: transform 140ms ease;
+      }
+
+      .store-badge:hover {
+        transform: translateY(-1px);
+      }
+
+      .store-badge img {
+        display: block;
+        width: auto;
+        height: 46px;
+      }
+
+      .trademark {
+        flex-basis: 100%;
+        margin: 0;
+        font-size: 0.8rem;
+      }
+
       .android-testing {
         background:
           radial-gradient(circle at 82% 8%, rgb(98 215 203 / 12%), transparent 34%),
@@ -514,6 +546,7 @@
       </a>
       <nav>
         <a href="./download.html">Download</a>
+        <a href="./ios.html">iOS app</a>
         <a href="./android.html">Android testing</a>
         <a href="./install.html">Install</a>
         <a href="./client.html">Client</a>
@@ -530,8 +563,9 @@
             <p class="eyebrow">Private chat for the post-quantum era</p>
             <h1>PQCove Chat</h1>
             <p class="lead">
-              A peer-to-peer messenger with a Python CLI and a new Android
-              testing build, using a hybrid X25519 plus ML-KEM session handshake.
+              A peer-to-peer messenger with a Python CLI, an iOS app on the
+              App Store, and an Android testing build, using a hybrid X25519
+              plus ML-KEM session handshake.
             </p>
             <div class="actions">
               <a class="button primary" href="./download.html">
@@ -541,6 +575,21 @@
               <a class="button secondary" href="./client.html">Client Guide</a>
               <a class="button secondary" href="./chat-example.html">LAN Chat Example</a>
               <a class="button secondary" href="./android.html">Android Preview</a>
+            </div>
+            <div class="store-row">
+              <a
+                class="store-badge"
+                href="https://apps.apple.com/app/pqcove/id6844547647"
+                rel="noopener"
+              >
+                <img
+                  src="./assets/app-store-badge.svg"
+                  alt="Download on the App Store"
+                  width="138"
+                  height="46"
+                />
+              </a>
+              <a href="./ios.html">PQCove for iPhone and iPad</a>
             </div>
             <div class="meta-row" aria-label="Release metadata">
               <span><strong>Version</strong> 0.3.0</span>
@@ -752,12 +801,17 @@
     <footer>
       <div class="wrap">
         <span>© 2026 PQCove Chat</span>
-        <span>License: QGPL v3.0</span>
+        <span>License: <a href="./license.html" rel="license">QGPL v3.0</a></span>
         <span><a href="./privacy.html">Privacy</a></span>
         <span>
           Author:
           <a href="https://sarunasgrigaliunas.lt" rel="author">dr. Šarūnas Grigaliūnas</a>
         </span>
+        <p class="trademark">
+          Apple, the Apple logo, iPhone, and iPad are trademarks of Apple Inc.,
+          registered in the U.S. and other countries and regions. App Store is a
+          service mark of Apple Inc.
+        </p>
       </div>
     </footer>
   </body>

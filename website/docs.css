@@ -365,6 +365,54 @@ pre {
   font-size: 0.9rem;
 }
 
+.store-badge {
+  display: inline-flex;
+  border-radius: 8px;
+  transition: transform 140ms ease;
+}
+
+.store-badge:hover {
+  transform: translateY(-1px);
+}
+
+.store-badge img {
+  display: block;
+  width: auto;
+  height: 46px;
+}
+
+.app-id {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.app-id .eyebrow {
+  margin: 0;
+}
+
+.app-icon {
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.release-card .facts {
+  align-content: start;
+}
+
+.release-card .facts span {
+  text-align: right;
+}
+
+.trademark {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+}
+
 footer {
   padding: 34px 32px;
   color: var(--muted);

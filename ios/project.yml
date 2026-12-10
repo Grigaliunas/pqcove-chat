@@ -1,0 +1,73 @@
+name: PQCove
+options:
+  bundleIdPrefix: org.pqcove
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "2"
+    DEVELOPMENT_TEAM: 4JCG68HRT2
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+packages:
+  PQCoveKit:
+    path: PQCoveKit
+targets:
+  PQCove:
+    type: application
+    platform: iOS
+    sources:
+      - path: PQCove
+        # The repository lives on an exFAT volume, which leaves AppleDouble
+        # sidecar files next to everything that is written there.
+        excludes:
+          - "**/._*"
+          - "**/.DS_Store"
+    dependencies:
+      - package: PQCoveKit
+    info:
+      path: PQCove/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: PQCove
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Only Apple CryptoKit is used, so the export compliance answer is "no
+        # non-exempt encryption". Revisit this if another crypto library is added.
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        LSApplicationCategoryType: public.app-category.social-networking
+        UILaunchScreen:
+          UIColorName: BrandNavy
+        NSLocalNetworkUsageDescription: PQCove connects directly to other PQCove devices on your local network to exchange end-to-end encrypted messages.
+        NSBonjourServices:
+          - _pqcove._tcp
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.pqcove.chat
+        PRODUCT_NAME: PQCove
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
+schemes:
+  PQCove:
+    build:
+      targets:
+        PQCove: all
+    run:
+      config: Debug
+    archive:
+      config: Release
