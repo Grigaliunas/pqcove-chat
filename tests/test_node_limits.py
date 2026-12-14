@@ -355,6 +355,33 @@ async def test_send_cut_off_by_a_drop_is_not_reported_as_sent(tmp_path, drop: st
         await bob.shutdown()
 
 
+async def test_send_is_reported_only_once_its_whole_frame_has_left(tmp_path) -> None:
+    # drain() says nothing about a frame that fits the transport's buffer, and
+    # returns for a larger one while its last bytes are still there. Dropping
+    # the peer discards whatever the transport holds, so a send reported at
+    # that point would be kept as sent although part of it never left.
+    provider = DeterministicFakeCryptoProvider()
+    bob = _node(provider, tmp_path, "Bob", send_timeout=0.2)
+    listener, writer, peer_id = await _peer_that_stops_reading(provider, bob)
+    # Buffers that grow could take every frame this test sends.
+    _pin_socket_buffers(bob, peer_id, writer)
+    transport = bob.connections[peer_id].writer.transport
+    reported = 0
+    try:
+        with pytest.raises(ConnectionError, match="not reading"):
+            # Small frames: the system takes some whole, then one only in part.
+            for _ in range(500):
+                await bob.send_message(peer_id, "x" * 10_000)
+                assert transport.get_write_buffer_size() == 0
+                reported += 1
+        assert reported
+        assert len(bob.message_history(peer_id, limit=1000)) == reported
+    finally:
+        writer.transport.abort()
+        await listener.close()
+        await bob.shutdown()
+
+
 async def test_disconnect_lets_a_send_that_is_under_way_finish(tmp_path) -> None:
     # A send that is only waiting for a slow peer must not be reported as
     # failed because the connection is closed while its frame still gets out.
